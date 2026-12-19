@@ -1,0 +1,48 @@
+# 幻武手记 · Phantom Journal
+
+面向《最终幻想 XIV》国服玩家的 Windows 桌面进度手记。覆盖幻境武器从半影（745）到秘影（795）的五个阶段。
+
+**本项目是玩家独立制作的非官方、非营利工具，与 SQUARE ENIX、游戏运营方及 ACT 开发者无隶属关系，未经其官方认证或背书。**
+
+[下载最新版本](../../releases/latest) · [反馈问题](../../issues) · [素材与版权](#素材与版权)
+
+![强化素材与市场查价](docs/preview.png)
+
+## 开始使用
+
+1. 在 Releases 中下载 PhantomJournal-v1.13.0.zip，解压后运行「幻武手记.exe」。下载源码压缩包需要自行编译。
+2. 推荐 Windows 10 / 11 和 .NET Framework 4.8。手动记录只需要 EXE。无需卫月，也无需安装 ACT。
+3. 顶部选择阶段。制作后续武器时取消勾选「第一件幻武」，手记会跳过首件任务并保留历史。切换职业前可导出备份。
+
+| 阶段 | 首件专属 | 每件都要做 |
+| --- | --- | --- |
+| 745 半影 | 18 个半魂晶 | 3 个新月矿石 |
+| 760 本影 | 五种素材、魔球盘充能 | 3 个上弦月矿石 |
+| 775 黯影 | 四种素材、四轮水晶混合黏土 | 3 个下弦月矿石 |
+| 790 蚀影 | 菜刀素材、三种消幻晶 | 3 个朔月矿石 |
+| 795 秘影 | 野外及副本战斗记录 | 携带蚀影武器完成强化 |
+
+## 记录与查价
+
+- 半魂晶图鉴支持按颜色、区域、FATE 和 CE 筛选。置顶小窗可调整透明度。
+- 魔球盘支持手动补录、校准及中文 ACT 日志。每日按北京时间 23 时切换，剩余次数按各类最低基础光估算。
+- 数理余额、黏土、消幻晶和最终战斗记录由玩家填写。素材页可查全国服市场价，价格取决于 Universalis 玩家上传时间。
+- 可选地图桥接见 [ACT 安装说明](src/安装说明.txt)。使用第三方工具前请了解所在区服的服务条款和风险。
+
+![魔球盘充能示例](docs/light.png)
+
+## 数据与隐私
+
+进度保存在 %LOCALAPPDATA%\幻武手记\progress.json。ACT 日志在本机解析，查价会向 Universalis 请求物品价格。点击攻略及求解器会打开外部网站。反馈问题时请遮盖角色信息、日志和个人目录。
+
+## 从源码构建
+
+在 Windows PowerShell 中进入 src，运行 ./build.ps1 构建主程序。可选桥接使用 ./bridge.ps1 -Act "ACT 安装目录\Advanced Combat Tracker.dll" 编译，仓库不包含 ACT 本体。运行幻武手记.exe --test 会在工作目录生成测试截图，建议使用空目录。
+
+## 素材与版权
+
+© SQUARE ENIX
+
+FINAL FANTASY XIV、相关商标、游戏图标、宣传图和游戏数据归各自权利人所有。非营利声明不构成官方授权。本仓库不授予对第三方素材的再许可。使用或转载前请核对所在地区的适用规则。可参考 [Square Enix 北美素材使用政策](https://sqex.to/FFXIVMU)，该政策有地区范围限制。权利人可通过 Issues 联系维护者处理相关内容。
+
+素材与资料来自 [官方专题 7.3](https://na.finalfantasyxiv.com/dawntrail/patch_7_3)、[7.4](https://na.finalfantasyxiv.com/dawntrail/patch_7_4)、[7.5](https://na.finalfantasyxiv.com/dawntrail/patch_7_5)、[XIVAPI](https://xivapi.com/)、[国服数据表](https://github.com/thewakingsands/ffxiv-datamining-cn)、[灰机 Wiki](https://ff14.huijiwiki.com/wiki/幻境武器) 和 [FFXIV Online Wiki](https://ffxiv.consolegameswiki.com/wiki/Phantom_Weapons)。市场数据由 [Universalis](https://universalis.app/) 提供，制作模拟链接至 [生产模拟器](https://tnze.yyyy.games/)。

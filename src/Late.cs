@@ -1,0 +1,122 @@
+﻿using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+partial class Book {
+ public class Late{
+ public int tab,clay,given,waning,eclipse;
+ public bool done,firstDone;
+ public bool[] parts=new bool[4],marks=new bool[59];
+ public int[] gems=new int[3],fates=new int[6];
+ public bool Valid(){return tab>=0&&tab<=6&&given>=0&&given<=4&&clay>=paid[given]&&clay<=1200&&waning>=0&&waning<=3&&eclipse>=0&&eclipse<=3&&parts!=null&&parts.Length==4&&marks!=null&&marks.Length==59&&gems!=null&&gems.Length==3&&gems.All(x=>x>=0&&x<=100)&&fates!=null&&fates.Length==6&&fates.All(x=>x>=0&&x<=5);}
+ }
+ static Late future=new Late();
+ static int[] paid={0,100,300,600,1200},knifeIcons={21485,22030,21020,22671},knifeIds={50970,50971,50972,50973};
+ static string[] knifeNames="研磨菜刀用的磨刀石 强化菜刀用的握柄材料 强化菜刀用的合金 研磨菜刀用的磨刀油".Split(),quests="寻找最适合的技术 寻找最适合的身体 新生幻境武器 切断幻影的方法 创造幻境菜刀 幻境武器的真容 幻境武器的最终形态".Split(),steps="强化素材 水晶混合黏土 下弦月矿石 菜刀素材 消幻晶 朔月矿石 战斗记录".Split(),targets=Read("memory").Trim().Split('|');
+ static ImageSource[] knifeImages=new ImageSource[4];
+ static bool Knife{get{return third&&future.tab==3;}}
+ static bool Custom{get{return third&&future.tab!=0&&!Knife;}}
+ static string lateHint;
+ static int[] KnifeBill(int j){
+ var a=j>=6?new[]{49212,2,49210,2,44140,4}:j>=1&&j<=3?new[]{49208,4,49209,2,44135,4,44136,2}:new[]{49207,2,49210,2,49211,2,44137,2,44139,2,44138,2};
+ return a.Concat(bills[j].Skip(bills[j].Length-4)).ToArray();}
+ static void SkipLate(){future.tab=future.tab<3?2:future.tab<6?5:6;}
+ static void Enter(int t){third=upgrade=true;light=waxPage=false;future.tab=t;if(!first)SkipLate();Go(true);Get<ScrollViewer>("Later").ScrollToTop();Persist();}
+ static void ResetLate(){
+ int t=future.tab;if(!Confirm("清空当前步骤「"+steps[t]+"」的记录？"))return;
+ if(t==0||t==3)Array.Clear(collected,0,4);
+ if(t==1)future.given=future.clay=0;
+ if(t==2)future.waning=0;if(t==5)future.eclipse=0;
+ if(t==4)future.gems=new int[3];
+ if(t==6){if(first){future.marks=new bool[59];future.fates=new int[6];future.firstDone=false;}else future.done=false;}Update();}
+ static StackPanel body;
+ static StackPanel CardLate(string name,int id=0){
+ var p=new StackPanel();body.Children.Add(new Border{Background=PanelInk(),BorderBrush=B("3B5066"),BorderThickness=new Thickness(1),Child=p,Padding=new Thickness(18,12,18,12),Margin=new Thickness(0,0,0,9),CornerRadius=new CornerRadius(10)});
+ var h=new StackPanel{Orientation=Orientation.Horizontal};p.Children.Add(h);
+ if(id!=0){using(var s=typeof(Book).Assembly.GetManifestResourceStream("p"+id)){
+ var b=BitmapFrame.Create(s,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);h.Children.Add(new Image{Source=b,Width=40,Height=40,Margin=new Thickness(0,0,12,0)});}}
+ var title=Txt(name,"F2F3F5",16);title.FontWeight=FontWeights.Bold;h.Children.Add(title);return p;}
+ static StackPanel Counter(StackPanel p,int n,int max,Action<int> save,int min=0){
+ var r=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,6,0,4)};p.Children.Add(r);
+ Action<int> set=x=>{save(Math.Max(min,Math.Min(max,x)));Update();};
+ r.Children.Add(Btn("−",()=>set(n-1)));var box=new TextBox{Text=n.ToString(),Width=70,TextAlignment=TextAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};r.Children.Add(box);
+ r.Children.Add(Txt(" / "+max+"  ","D9E6F4"));r.Children.Add(Btn("＋",()=>set(n+1)));
+ r.Children.Add(Btn("写入",()=>{int x;if(int.TryParse(box.Text,out x)&&x>=min&&x<=max)set(x);else MessageBox.Show("请输入 "+min+" 至 "+max+" 的整数。");},true));return r;}
+ static void HeadLate(string title,int n,int max,string hint){
+ lateHint=hint;Get<TextBlock>("Hero").Text=title;Get<TextBlock>("Total").Text=n+" / "+max;Get<Border>("Bar").Width=180.0*n/max;
+ body.Children.Add(new Border{Background=B("1E344B"),Child=Label760(hint,14,"9ED7FF"),Padding=new Thickness(15,6,15,6),CornerRadius=new CornerRadius(8),Margin=new Thickness(0,0,0,9)});}
+ static void LatePage(){
+ int t=future.tab;var tabs=Get<StackPanel>("LaterTabs");tabs.Children.Clear();
+ Get<Button>("Fourth").Background=third&&t>=3&&t<6?B("293F58"):Brushes.Transparent;
+ Get<Button>("Final").Background=third&&t==6?B("293F58"):Brushes.Transparent;
+ Get<ScrollViewer>("Later").Visibility=Custom?Visibility.Visible:Visibility.Collapsed;
+ if(!third)return;
+ Get<Border>("Skip775").Visibility=Visibility.Collapsed;Get<Button>("Reset").Visibility=Visibility.Visible;
+ Get<Button>("ToSupply").Visibility=Visibility.Collapsed;
+ for(int k=t/3*3;k<Math.Min(7,t/3*3+3);k++){int i=k;var b=Btn(IconTitle(stepKeys[i],"0"+(i%3+1)+"  "+steps[i]),()=>Enter(i),i==t);b.IsEnabled=first||i==2||i>=5;tabs.Children.Add(b);}
+ Get<TextBlock>("Sync").Text=t==2||t==5?"每件必需":t==6?(first?"首件 · 战斗记录":"后续 · 直接兑换"):"首件专属";
+ if(Knife){Get<TextBlock>("Hero").Text=quests[t];Get<TextBlock>("QuestName").Text="切断幻影的方法　·　首件各取 1 个";Get<TextBlock>("QuestRoute").Text="幻境村 X 6.6 Y 7.1　利迪尔赛尔接取，收集后交给盖罗尔特。";}
+ if(!Custom)return;
+ Get<DockPanel>("Stage760").Visibility=Visibility.Collapsed;
+ Get<Button>("Reset").Content="重置本步";body=Get<StackPanel>("LaterBody");body.Children.Clear();
+ if(t==1)Clay();else if(t==4)GemsLate();else if(t==6)FinalLate();else OreLate(t==2);}
+ static void Clay(){
+ int n=future.clay,g=future.given;
+ HeadLate(steps[1],n,1200,g==4?"四轮已交付 · 与盖罗尔特对话后接取「新生幻境武器」。":"幻境村 · 盖罗尔特 X 6.7 Y 7.1　已交 "+paid[g]+"　背包 "+(n-paid[g])+"　下轮还缺 "+Math.Max(0,paid[g+1]-n));
+ var p=CardLate("累计获得（含已交付）　·　100 → 200 → 300 → 600",21494);
+ var r=Counter(p,n,1200,x=>future.clay=x,paid[g]);
+ if(g<4){var b=Btn("确认已交第 "+(g+1)+" 轮 × "+(paid[g+1]-paid[g]),()=>{future.given++;Update();},true);b.IsEnabled=n>=paid[g+1];r.Children.Add(b);}
+ if(g>0)r.Children.Add(Btn("撤销上轮交付",()=>{future.given--;Update();}));
+ p=CardLate("获得途径　·　每次结算后点击记录，可提前攒齐");
+ var wrap=new WrapPanel();p.Children.Add(wrap);
+ foreach(var s in "随机练级:20 专家/满级随机:15 南征CE:5 7.0地区FATE:3 重量级普通:8 商客奇谭:14 进阶全通:16 异闻:17 格莱杨拉波尔歼殛战:9".Split()){
+ var a=s.Split(':');int v=int.Parse(a[1]);wrap.Children.Add(Btn(a[0]+" +"+v,()=>{future.clay=Math.Min(1200,n+v);Update();}));}
+ p.Children.Add(Label760("重量级零式 1–4 层分别为 10 / 11 / 11 / 18。深层迷宫每十层依次为 10、11、12、13、15、17、21、26、26、26。"));
+ p.Children.Add(Btn("查看黏土来源 ↗",()=>OpenUrl("https://ff14.huijiwiki.com/wiki/物品:水晶混合黏土")));}
+ static void GemsLate(){
+ int sum=future.gems.Sum();HeadLate("消幻晶",sum,300,sum==300?"三种已齐，交给幻境村盖罗尔特 X 6.7 Y 7.1。":"北征 FATE +3、CE +10（塔除外）　按实际掉落的种类记录，或选择对应随机任务。");
+ for(int k=0;k<3;k++){int i=k,n=future.gems[i],v=i==0?13:5;
+ var p=CardLate("消幻晶 "+"αβγ"[i]+"　·　"+types[i]+"　还需 "+((100-n+v-1)/v)+" 次随机",new[]{26229,26231,26230}[i]);
+ var r=Counter(p,n,100,x=>future.gems[i]=x);
+ foreach(int j in new[]{v,3,10})r.Children.Add(Btn((j==v?"随机":j==3?"FATE":"CE")+" +"+j,()=>{future.gems[i]=Math.Min(100,n+j);Update();}));}}
+
+ static void OreLate(bool wan){
+ int n=wan?future.waning:future.eclipse,need=(3-n)*500;
+ HeadLate(steps[future.tab],n,3,n==3?"用接任务的职业携带 "+(wan?760:775)+" 武器，交给幻境村多多库利 X 6.7 Y 7.1。":"幻境村 · 利迪尔赛尔 X 6.6 Y 7.1 接取「"+quests[future.tab]+"」，向尔密娜兑换。");
+ var p=CardLate("每个 500 数理神典石　·　共 1,500",wan?21208:21212);
+ Counter(p,n,3,x=>{if(wan)future.waning=x;else future.eclipse=x;});
+ p.Children.Add(Label760("还需 "+need+" 数理神典石",16));
+ var r=new StackPanel{Orientation=Orientation.Horizontal};p.Children.Add(r);
+ r.Children.Add(Txt("共享余额　","AFBDD0"));var input=new TextBox{Width=80,Text=balance.ToString(),MaxLength=4,VerticalContentAlignment=VerticalAlignment.Center};r.Children.Add(input);
+ r.Children.Add(Btn("保存余额",()=>{int x;if(int.TryParse(input.Text,out x)&&x>=0){Get<TextBox>("Balance").Text=x.ToString();Update();}else MessageBox.Show("请填写有效余额");},true));
+ if(balance.HasValue)r.Children.Add(Txt(balance>=need?"　余额充足":"　还差 "+(need-balance.Value),"9ED7FF"));
+ p.Children.Add(Btn("复制兑换位置　尔密娜 X 6.9 Y 7.3",()=>CopyLoc("尔密娜 (X:6.9 Y:7.3)")));
+ p.Children.Add(Btn("复制交付位置　多多库利 X 6.7 Y 7.1",()=>CopyLoc("多多库利 (X:6.7 Y:7.1)")));
+ p.Children.Add(Btn("开始下一件",()=>{if(Confirm("清零本页矿石，保留首件记录，切换为后续武器？")){if(wan)future.waning=0;else future.eclipse=0;SetFirst(false);}}));}
+ static void FinalLate(){
+ int n=future.marks.Count(x=>x)+future.fates.Sum();
+ HeadLate("秘影 · 795",first?n:(future.done?1:0),first?89:1,first?(n==89?"携带蚀影武器和记录水晶交给盖罗尔特，选择属性。":"幻境村利迪尔赛尔接取「幻境武器的最终形态」。按记录水晶勾选，每区另需 5 次金牌 FATE。"):"携带对应 790 蚀影武器，向多多库利直接兑换并选择属性，无需神典石。");
+ var p=CardLate(first?"首件 · 完成记录后交付":"后续 · 幻境村多多库利 X 6.7 Y 7.1",30704);
+ if(!first){p.Children.Add(Btn(future.done?"已兑换 · 开始下一件":"确认已兑换",()=>{future.done=!future.done;Update();},true));return;}
+ if(n==89)p.Children.Add(Btn(future.firstDone?"已领取秘影 · 撤销":"确认已领取秘影",()=>{future.firstDone=!future.firstDone;Update();},true));
+ else future.firstDone=false;
+ p.Children.Add(Label760("副本各通关一次，讨伐和大型任务选择普通难度。怪物按游戏内目标完成状态勾选。"));
+ string[] labels="奥阔帕恰 克扎玛乌卡 亚克特尔树海 夏劳尼荒野 遗产之地 活着的记忆 练级迷宫 百级迷宫 讨伐歼灭战 团队任务 阿卡狄亚".Split();
+ int[] at={0,4,8,12,16,20,24,29,37,44,47,59};
+ for(int k=0;k<labels.Length;k++){
+ int i=k;p=CardLate(labels[i]+(i<6?"　·　金牌 FATE":""));
+ if(i<6)Counter(p,future.fates[i],5,x=>future.fates[i]=x);
+ var w0=new WrapPanel();p.Children.Add(w0);
+ for(int j=at[i];j<at[i+1];j++){int ix=j;var check=new CheckBox{Content=targets[ix],Margin=new Thickness(0,9,20,4),IsChecked=future.marks[ix],Foreground=B("D9E6F4")};check.Click+=(s,e)=>{future.marks[ix]=check.IsChecked==true;Update();};w0.Children.Add(check);}
+ }}
+ static void CheckLate(DockPanel root){
+ if(new Late{given=5}.Valid()||new Late{marks=null}.Valid()||new Late{given=3,clay=300}.Valid()||new Late{tab=7}.Valid())throw new Exception("invalid save");
+ for(int j=0;j<3;j++)for(int i=0;i<7;i++){Enter(i);if(!Parse(Json()).future.Valid())throw new Exception("navigation");}
+ Enter(1);future.clay=337;future.given=2;Update();SavePanel(root,"clay.png");
+ Enter(2);SavePanel(root,"waning.png");Enter(3);for(int i=0;i<4;i++){selected=i;Draw760();if(i>0)foreach(int j in allowed[i]){jobs[i]=j;Draw760();}}
+ SavePanel(root,"knife.png");Enter(4);SavePanel(root,"disp.png");Enter(5);SavePanel(root,"eclipse.png");Enter(6);SavePanel(root,"final.png");
+ Restore(Parse(Json()));Go(true);if(future.clay!=337||targets.Length!=59||future.given!=2)throw new Exception("late");
+ SetFirst(false);Enter(0);if(future.tab!=2)throw new Exception("skip clay");Enter(3);if(future.tab!=5)throw new Exception("skip gems");Enter(6);SetFirst(true);Enter(0);}
+}

@@ -1,0 +1,56 @@
+﻿using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO.MemoryMappedFiles;
+using System.Text.RegularExpressions;
+using Advanced_Combat_Tracker;
+using System.Windows.Forms;
+[assembly:System.Reflection.AssemblyVersion("1.13.0.0")]
+public class PhantomBridge : IActPluginV1 {
+
+ readonly Tracker state=new Tracker();
+ MemoryMappedFile map;
+ Timer pulse;
+ readonly ZoneLog raw=new ZoneLog();
+ readonly string folder=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"FFXIVLogs");
+ volatile string direct="";
+ int busy;
+ void ReadLog(){
+  if(System.Threading.Interlocked.Exchange(ref busy,1)!=0)return;
+  System.Threading.ThreadPool.QueueUserWorkItem(delegate{
+   try{direct=raw.Poll(folder,ZoneLog.Session());}catch{direct="";}
+   finally{System.Threading.Interlocked.Exchange(ref busy,0);}
+  });
+ }
+ Label status;
+ public void InitPlugin(TabPage tab,Label label){
+  map=MemoryMappedFile.CreateNew(LocalChannel.Id,4096);
+  tab.Text="幻武手记";
+  status=new Label{Dock=DockStyle.Fill,Padding=new Padding(14),AutoSize=false};
+  tab.Controls.Add(status);
+  lock(state)state.ZoneByName(ActGlobals.oFormActMain.CurrentZone);
+  ActGlobals.oFormActMain.OnLogLineRead+=Line;
+  pulse=new Timer{Interval=500};pulse.Tick+=Tick;pulse.Start();
+  label.Text="幻武手记 · 本地桥接已启动";
+ }
+ void Line(bool imported,LogLineEventArgs e){
+  if(imported||String.IsNullOrEmpty(e.logLine))return;
+  try{lock(state)state.Accept(e.logLine);}catch(Exception){}
+ }
+ void Tick(object s,EventArgs ev){
+  if(map==null)return;
+  try{
+   string data;
+   lock(state){data=state.Snapshot();if(data.StartsWith("0|")){state.ZoneByName(ActGlobals.oFormActMain.CurrentZone);data=state.Snapshot();}}
+   ReadLog();var latest=direct;if(latest!="")data=latest;
+   LocalChannel.Write(map,data);
+   status.Text="幻武手记  v1.13.0    ·    本地连接正常\r\n\r\n请打开幻武手记.exe，设置进度后点击「置顶小窗」。\r\n需同时启用 FF14 解析插件和 OverlayPlugin。中途加载请重新切图。\r\n\r\n地图 ID / 回调 FATE / CE 信号数    "+data.Split('|')[0]+"  /  "+state.fates+"  /  "+state.ces;
+  }catch(Exception err){status.Text=err.Message;}
+ }
+ public void DeInitPlugin(){
+  ActGlobals.oFormActMain.OnLogLineRead-=Line;
+  if(pulse!=null)pulse.Dispose();
+  if(map!=null)map.Dispose();map=null;
+ }
+}
