@@ -23,7 +23,29 @@ partial class Book {
  static int[] Points=new int[4],Estimate=new int[4];
  static DateTime Today(){return LightLog.Day(DateTime.UtcNow.AddHours(8));}
  static int[] Offset(){if(!offsets.ContainsKey(actor))offsets[actor]=new int[4];return offsets[actor];}
+ static bool fixedActor;
+ static string diagnostic="尚未完成首次扫描。";
+ static void LogOptions(){
+ var p=new StackPanel{Width=480,Margin=new Thickness(20)};
+ var dialog=new Window{Title="魔球盘 · 日志设置",Owner=w,Content=p,SizeToContent=SizeToContent.WidthAndHeight,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize};
+ DialogInk(dialog);
+ p.Children.Add(Label760(locationMode+"　·　"+(offline?"同步已暂停":readingLight?"读取中":sync),15));
+ p.Children.Add(Label760(diagnostic));
+ p.Children.Add(Label760("地图桥接与刷光独立。若文件时间不更新，请选 ACT 实际写入的 Network 日志。缺少 00 系统消息或魔法球结算时，请检查日志输出与过滤设置。仅进本或击杀无法确定实际光量。"));
+ var line=new StackPanel{Orientation=Orientation.Horizontal};p.Children.Add(line);
+ line.Children.Add(Btn("选择日志文件",()=>{dialog.Close();PickLog();},true));
+ line.Children.Add(Btn("恢复自动查找",()=>{dialog.Close();UseFolder("");}));
+ p.Children.Add(Label760("查看记录分组 · 手动选择仅本次运行生效"));
+ var profiles=runs.Select(x=>x.actor??"").Concat(new[]{actor}).Distinct().ToList();
+ var list=new ComboBox{Margin=new Thickness(0,5,0,10)};
+ list.Items.Add("自动跟随 ACT 当前角色");
+ foreach(var id in profiles)list.Items.Add((id==""?"无角色标识":("角色 …"+id.Substring(Math.Max(0,id.Length-4))))+"　"+runs.Count(x=>x.actor==id)+" 次");
+ list.SelectedIndex=fixedActor?profiles.IndexOf(actor)+1:0;p.Children.Add(list);
+ p.Children.Add(Btn("应用并关闭",()=>{fixedActor=list.SelectedIndex>0;if(fixedActor)actor=profiles[list.SelectedIndex-1];else if(scan.Actor!="")actor=scan.Actor;dialog.Close();DrawLight();last="";},true));
+ dialog.ShowDialog();
+ }
  static void InitLight(){
+ Hook("LogOptions",LogOptions);
  
  Hook("AddRun",()=>EditRun(null));
  Hook("Mode",()=>{offline=!offline;scan=new LightLog();latestScan=DateTime.MinValue;sync="正在读取 ACT 历史…";DrawLight();Persist();Scan();});
@@ -32,7 +54,7 @@ partial class Book {
  Hook("ToWax",()=>{waxPage=true;light=false;Go(true);Persist();});
  Hook("ToLight",()=>{waxPage=false;light=true;Go(true);Persist();Scan();});
  Hook("ToSupply",()=>{waxPage=false;light=false;Go(true);Persist();});
- Hook("Rescan",()=>{if(!readingLight){scan=new LightLog();Scan();}});
+ Hook("Rescan",()=>{if(readingLight){Status("正在扫描，请稍候。");return;}scan=new LightLog();sync="正在重扫 ACT 历史…";diagnostic="等待扫描完成。";DrawLight();Scan();});
  Hook("DoneCrystal",()=>{delivered=!delivered;Update();});
  Hook("GiveCrystal",()=>CopyLoc("盖罗尔特 (X:6.6 Y:7.1)"));
  Hook("Calibrate",()=>OpenUrl("https://ff14.huijiwiki.com/wiki/任务:蕴藏属性之力的魔法球"));
@@ -42,17 +64,19 @@ partial class Book {
  }
  }
  static async void Scan(){
- if(offline||testing||closing||readingLight||!OnLight())return;
- readingLight=true;var path=logFolder;
+ if(!resolved||offline||testing||closing||readingLight||!OnLight())return;
+ readingLight=true;var path=effective;
  if(scannedPath!=path){scannedPath=path;scan=new LightLog();}
  var reader=scan;
  try{
  var batch=await Task.Run(()=>reader.Poll(path)).ConfigureAwait(false);
  w.Dispatcher.Invoke(new Action(()=>{
- readingLight=false;if(offline||closing||path!=logFolder||reader!=scan)return;
- string old=actor;if(reader.Actor!="")actor=reader.Actor;
+ readingLight=false;if(offline||closing||path!=effective||reader!=scan)return;
+ string old=actor;if(!fixedActor){if(reader.Actor!="")actor=reader.Actor;else if(reader.emptyActor)actor="";}
  LightLog.Merge(runs,batch);
- sync=reader.files==0?"未找到日志 · 右下角选择 ACT 文件":reader.files+" 份 ACT 日志 · "+DateTime.Now.ToString("HH:mm:ss")+" 已检查";
+ sync=reader.Summary();if(locationMode=="ACT 插件上报")sync="桥接 · "+sync;
+ diagnostic=(reader.directory==""?"未定位目录":reader.directory)+"\n"+reader.fileName+"\n00 消息 "+reader.messages+"　结算行 "+reader.settled+"　格式未匹配 "+reader.unmatched+"　读取失败 "+reader.failed+(reader.emptyActor?"\n存在无角色标识的结算，可切换分组查看。":"");
+ if(reader.settled>0&&!runs.Any(x=>x.actor==actor&&!x.manual))sync="当前分组无结算 · 点「日志设置」";
  bool changed=batch.Count>0||actor!=old;
  if(changed)Persist();
  if(OnLight()){
@@ -64,7 +88,7 @@ partial class Book {
  }
  latestScan=DateTime.Now;
  }));
- }catch(Exception){w.Dispatcher.Invoke(new Action(()=>{readingLight=false;Get<TextBlock>("Sync").Text="读取失败，请重新选择日志";scan=new LightLog();}));}
+ }catch(Exception){w.Dispatcher.Invoke(new Action(()=>{readingLight=false;if(reader==scan){sync="读取失败，请检查日志设置";if(OnLight())Get<TextBlock>("Sync").Text=sync;scan=new LightLog();}}));}
  }
  static void Steps(){
  bool show=home;

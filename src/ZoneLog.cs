@@ -11,7 +11,46 @@ public sealed class ZoneLog {
  Tracker tracker=new Tracker();
  public string Label="", Map="";
  public int switches;
+ public static FileInfo[] Files(string path){
+  try{return new DirectoryInfo(path).GetFiles("Network*").Where(f=>f.Extension.Equals(".log",StringComparison.OrdinalIgnoreCase)||f.Extension.Equals(".txt",StringComparison.OrdinalIgnoreCase)).ToArray();}
+  catch(IOException){return new FileInfo[0];}catch(UnauthorizedAccessException){return new FileInfo[0];}
+ }
+ public static string ReportedFolder(string file){
+  try{
+   if(String.IsNullOrWhiteSpace(file)||file.Length>950||file.Length<4||!Char.IsLetter(file[0])||file[1]!=':'||file[2]!=Path.DirectorySeparatorChar)return "";
+   var f=new FileInfo(file);
+   if(!f.Name.StartsWith("Network",StringComparison.OrdinalIgnoreCase)||!(f.Extension.Equals(".log",StringComparison.OrdinalIgnoreCase)||f.Extension.Equals(".txt",StringComparison.OrdinalIgnoreCase)))return "";
+   if(new DriveInfo(file.Substring(0,1)).DriveType==DriveType.Network||!f.Exists)return "";
+   return f.DirectoryName;
+  }catch{return "";}
+ }
+ public static string Resolve(string manual,string report,out string mode){
+  if(!String.IsNullOrEmpty(manual)&&Directory.Exists(manual)&&Files(manual).Length!=0){mode="手动指定";return manual;}
+  string folder=ReportedFolder(report);
+  if(folder!=""){mode="ACT 插件上报";return folder;}
+  var best=ProcessFolders().Where(Directory.Exists).SelectMany(d=>Files(d)).OrderByDescending(x=>x.LastWriteTimeUtc).FirstOrDefault();
+  if(best!=null&&best.LastWriteTimeUtc>=DateTime.UtcNow.AddMinutes(-10)){mode="ACT 进程定位";return best.DirectoryName;}
+  mode="自动查找";return "";
+ }
  public static IEnumerable<string> Locations(){
+  foreach(var path in ProcessFolders())yield return path;
+  foreach(var root in new[]{Environment.SpecialFolder.ApplicationData,Environment.SpecialFolder.LocalApplicationData,Environment.SpecialFolder.MyDocuments}){
+   var path=Environment.GetFolderPath(root);
+   if(path.Length>0)yield return Path.Combine(path,"Advanced Combat Tracker","FFXIVLogs");
+  }
+  foreach(var d in CommonFolders())yield return d;
+ }
+ static IEnumerable<string> ProcessFolders(){
+  foreach(var proc in Process.GetProcessesByName("Advanced Combat Tracker")){
+   string path=null;
+   using(proc){try{path=Path.GetDirectoryName(proc.MainModule.FileName);}catch{}}
+   if(!String.IsNullOrEmpty(path)){
+    yield return Path.Combine(path,"FFXIVLogs");
+    yield return Path.GetFullPath(Path.Combine(path,"..","FFXIVLogs"));
+   }
+  }
+ }
+ static IEnumerable<string> CommonFolders(){
   yield return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"FFXIVLogs");
   yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),@"NewMoe-Technology\ACT.DieMoe\FFXIVLogs");
   var desktop=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -35,7 +74,7 @@ public sealed class ZoneLog {
   FileInfo best=null;
   foreach(var dir in dirs.Distinct(StringComparer.OrdinalIgnoreCase)){
    if(!Directory.Exists(dir))continue;
-   foreach(var f in new DirectoryInfo(dir).GetFiles("Network_*.log")){
+   foreach(var f in Files(dir)){
     if(f.LastWriteTimeUtc>=start&&(best==null||best.LastWriteTimeUtc<f.LastWriteTimeUtc))best=f;
    }
   }

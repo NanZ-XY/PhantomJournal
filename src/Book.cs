@@ -10,7 +10,7 @@ using System.Windows.Markup;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 using System.Collections.Generic;
-[assembly:AssemblyVersion("1.13.0.0")]
+[assembly:AssemblyVersion("1.14.0.0")]
 partial class Book {
  static Window w;
  static bool closing;
@@ -220,6 +220,7 @@ partial class Book {
  Hook("Load",()=>{var d=new OpenFileDialog{Filter="JSON|*.json"};if(d.ShowDialog(w)==true){var a=Parse(File.ReadAllText(d.FileName));if(Confirm("用备份覆盖当前进度？")){Restore(a);Go(true);Update();}}});
  Get<TextBox>("Query").TextChanged+=(s,e)=>{List();Get<ScrollViewer>("Scroll").ScrollToTop();};Render();
  if(testing){
+ LightLog.SelfTest();CheckPathChannel();
  Restore(Parse("{\"crystals\":[3,3,3,3,3,3]}"));
  if(!first||ore!=0||v.Sum()!=18)throw new Exception("migration");
  ChangeOre(4);if(ore!=3)throw new Exception("limit");StartNext();if(first||ore!=0||v.Sum()!=18)throw new Exception("skip");
