@@ -80,7 +80,10 @@ partial class Book {
  bool changed=batch.Count>0||actor!=old;
  if(changed)Persist();
  if(OnLight()){
- if(changed||latestScan==DateTime.MinValue)DrawLight();
+ if(changed||latestScan==DateTime.MinValue){
+ var before=Points.ToArray();DrawLight();
+ if(old==actor)ReportFull(before,i=>batch.Any(x=>x.actor==actor&&x.color==i&&x.time>=voiceStart));
+ }
  Get<TextBlock>("Sync").Text=offline?"手动模式 · 已暂停 ACT":sync;
  Get<Button>("Mode").Content=offline?"启用 ACT":"暂停 ACT";
  Get<Button>("Rescan").Visibility=offline?Visibility.Collapsed:Visibility.Visible;

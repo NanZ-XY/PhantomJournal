@@ -8,9 +8,13 @@
 
 ![强化素材与市场查价](docs/preview.png)
 
+## v1.15.0 语音提醒
+
+启用同版 ACT 桥接后，半魂晶页可播报当前地图缺少的活动名称与颜色，魔球盘页可播报满色。顶部可关闭语音或重新开启试播。升级时请先禁用旧版桥接。
+
 ## 开始使用
 
-1. 在 Releases 中下载 PhantomJournal-v1.14.0.zip，解压后运行「幻武手记.exe」。下载源码压缩包需要自行编译。
+1. 在 Releases 中下载 PhantomJournal-v1.15.0.zip，解压后运行「幻武手记.exe」。下载源码压缩包需要自行编译。
 2. 推荐 Windows 10 / 11 和 .NET Framework 4.8。手动记录只需要 EXE。无需卫月，也无需安装 ACT。
 3. 顶部选择阶段。制作后续武器时取消勾选「第一件幻武」，手记会跳过首件任务并保留历史。切换职业前可导出备份。
 
@@ -52,3 +56,4 @@
 FINAL FANTASY XIV、相关商标、游戏图标、宣传图和游戏数据归各自权利人所有。非营利声明不构成官方授权。本仓库不授予对第三方素材的再许可。使用或转载前请核对所在地区的适用规则。可参考 [Square Enix 北美素材使用政策](https://sqex.to/FFXIVMU)，该政策有地区范围限制。权利人可通过 Issues 联系维护者处理相关内容。
 
 素材与资料来自 [官方专题 7.3](https://na.finalfantasyxiv.com/dawntrail/patch_7_3)、[7.4](https://na.finalfantasyxiv.com/dawntrail/patch_7_4)、[7.5](https://na.finalfantasyxiv.com/dawntrail/patch_7_5)、[XIVAPI](https://xivapi.com/)、[国服数据表](https://github.com/thewakingsands/ffxiv-datamining-cn)、[灰机 Wiki](https://ff14.huijiwiki.com/wiki/幻境武器) 和 [FFXIV Online Wiki](https://ffxiv.consolegameswiki.com/wiki/Phantom_Weapons)。市场数据由 [Universalis](https://universalis.app/) 提供，制作模拟链接至 [生产模拟器](https://tnze.yyyy.games/)。
+

@@ -47,6 +47,7 @@ public class Tracker {
 }
 public static class LocalChannel {
  public const string Id="Local\\PhantomJournal.13";
+ public const string SpeechId=Id+".Speech15";
  public const string PathId=Id+".NetworkPath";
  public static void Write(System.IO.MemoryMappedFiles.MemoryMappedFile map,string data){
    using(var view=map.CreateViewStream())using(var writer=new System.IO.BinaryWriter(view)){

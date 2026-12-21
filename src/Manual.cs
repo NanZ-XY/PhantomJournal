@@ -41,7 +41,7 @@ partial class Book {
  amount.TextChanged+=(s,e)=>update();when.TextChanged+=(s,e)=>suggest();firstRun.Click+=(s,e)=>update();
  category.SelectedIndex=old==null?0:old.color;
  if(old!=null){duty.Text=old.duty;amount.Text=old.normal.ToString();firstRun.IsChecked=old.bonus>0;update();}
- Action finish=()=>{win.Close();DrawLight();Persist();last="";};
+ Action finish=()=>{win.Close();var before=Points.ToArray();DrawLight();ReportFull(before,i=>true);Persist();last="";};
  var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};p.Children.Add(buttons);
  if(old!=null)buttons.Children.Add(Btn("删除记录",()=>{if(actor==who&&MessageBox.Show(win,"删除本次手动记录？","幻武手记",MessageBoxButton.YesNo)==MessageBoxResult.Yes){runs.Remove(old);finish();}}));
  buttons.Children.Add(Btn("取消",()=>win.Close()));

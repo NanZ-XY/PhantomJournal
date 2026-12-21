@@ -59,7 +59,7 @@ partial class Book {
     if(!resolved||!String.Equals(effective,selected,StringComparison.OrdinalIgnoreCase)){
      resolved=true;effective=selected;latestScan=DateTime.MinValue;Scan();
     }
-    liveData=data;mapName=name;feed=src;
+    liveData=data;mapName=name;feed=src;CheckEvents();
     if(name==""&&data!=""){
      int z;if(int.TryParse(data.Split('|')[0],out z))mapName=z==1252?"新月岛南征":z==1278?"幻境村":z>=1187&&z<=1192?zones[z-1187]:"区域 "+z;
     }

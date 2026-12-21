@@ -108,8 +108,64 @@ partial class Book {
  }
  if(list.Children.Count==0)note("暂无匹配活动 · 缺 "+String.Join("、",Enumerable.Range(0,6).Where(i=>v[i]<3).Select(i=>Name(i).Substring(0,2)+" ×"+(3-v[i]))));
  }
+ static bool voice=true;
+ static long voiceStart=DateTime.UtcNow.Ticks;
+ static HashSet<int> announced=new HashSet<int>();
+ static void InitVoice(){
+ var path=Path.Combine(Path.GetDirectoryName(file),"mute.txt");
+ voice=testing||!File.Exists(path);
+ var b=Get<Button>("Voice");b.Content=voice?"语音开":"语音关";
+ Hook("Voice",()=>{
+ voice=!voice;b.Content=voice?"语音开":"语音关";
+ try{Directory.CreateDirectory(Path.GetDirectoryName(file));if(voice)File.Delete(path);else File.WriteAllText(path,"mute");}
+ catch{Status("语音设置仅本次有效");}
+ if(voice){voiceStart=DateTime.UtcNow.Ticks;Speak("幻武手记，语音已开启");}
+ });
+ }
+ static bool Speak(string text){
+ if(!voice||testing||closing)return false;
+ try{
+ using(var m=MemoryMappedFile.OpenExisting(LocalChannel.SpeechId,MemoryMappedFileRights.ReadWrite)){
+ LocalChannel.Write(m,text);return true;}
+ }catch{Status("语音未连接，请在 ACT 启用新版幻武手记桥接，并检查两端运行权限。");return false;}
+ }
+ static string FullMessage(int[] before,Func<int,bool> eligible){
+ var done=Enumerable.Range(0,4).Where(i=>before[i]<10000&&Points[i]>=10000&&eligible(i)).Select(i=>"绿红黄蓝"[i]+"光，"+types[i]).ToArray();
+ return done.Length==0?"":String.Join("，",done)+"已满"+(Points.Sum()==40000?"，魔球盘充能完成":"");
+ }
+ static void ReportFull(int[] before,Func<int,bool> eligible){
+ string msg=FullMessage(before,eligible);if(msg!="")Speak(msg);
+ }
+ static Dictionary<int,string> Matches(string payload){
+ var result=new Dictionary<int,string>();int zone;var fields=payload.Split('|');
+ if(fields.Length!=2||!int.TryParse(fields[0],out zone))return result;
+ foreach(var value in fields[1].Split(',')){
+ int id;string[] r;if(!int.TryParse(value,out id)||!ids.TryGetValue(id,out r))continue;
+ int i=int.Parse(r[0]);
+ if(v[i]>=3||(zone==1252?r[1]=="岛外":r[1]!="岛外"||zone!=1187+i))continue;
+ result[id]=(r[1]=="CE"?"紧急遭遇战":"危命任务")+"，"+r[2]+"，"+Name(i);
+ }
+ return result;
+ }
+ static DateTime retryVoice;
+ static void CheckEvents(){
+ if(!voice||!first||Custom||(home&&(upgrade||orePage))||liveData==""||liveData=="0|"||
+ (mini!=null&&mini.IsVisible&&M<ComboBox>("Area").SelectedIndex>0))return;
+ var current=Matches(liveData);
+ announced.IntersectWith(current.Keys);
+ var fresh=current.Keys.Where(id=>!announced.Contains(id)).OrderBy(id=>ids[id][1]=="CE"?0:1).ToArray();
+ if(fresh.Length==0||DateTime.UtcNow<retryVoice)return;
+ if(Speak(String.Join("。",fresh.Select(id=>current[id]))))announced.UnionWith(fresh);
+ else retryVoice=DateTime.UtcNow.AddSeconds(10);
+ }
  static void MiniTest(){
- SetupMini();crystalsMode=true;var keep=v;v=new int[6];var track=new Tracker();
+ SetupMini();crystalsMode=true;var keep=v;v=new int[6];
+ var hits=Matches("1252|36,1962,36");
+ if(hits.Count!=2||!hits[36].Contains("死亡爪，青色半魂晶")||!hits[1962].Contains("纳木")||Matches("1187|36").Count!=0)throw new Exception("speech events");
+ v[0]=3;if(Matches("1252|36,1962").Count!=0)throw new Exception("completed");v[0]=0;
+ var saved=Points;Points=new[]{10000,10000,10000,10000};
+ if(FullMessage(Points,i=>true)!=""||!FullMessage(new[]{9999,10000,10000,10000},i=>true).Contains("绿光，拾级迷宫已满，魔球盘充能完成"))throw new Exception("speech light");
+ Points=saved;var track=new Tracker();
  track.Accept("[10:00:00.000] 01:4E4:South");
  track.Accept("[10:00:01.000] 258 102:Add:0000:000007AA:00000000");
  track.Accept("259|time|0000|0078|0000|01|00|01|00|00");

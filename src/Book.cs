@@ -10,7 +10,7 @@ using System.Windows.Markup;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 using System.Collections.Generic;
-[assembly:AssemblyVersion("1.14.0.0")]
+[assembly:AssemblyVersion("1.15.0.0")]
 partial class Book {
  static Window w;
  static bool closing;
@@ -210,7 +210,7 @@ partial class Book {
  LoadIcons();Init760();InitLight();InitTheme();
  Status("矿石按实际兑换数量记录　·　每件需要 3 个");
  if(!testing&&File.Exists(file))try{Restore(Parse(File.ReadAllText(file)));}catch{Status("无法读取旧进度，请导入备份");}
- Hook("Pin",PinMini);
+ InitVoice();Hook("Pin",PinMini);
  InitHome();
  Hook("Complete",()=>{if(Confirm("将全部半魂晶标记为已集齐？")){v=Enumerable.Repeat(3,6).ToArray();Update();}});
  Hook("All",()=>{if(third){OpenUrl("https://ff14.huijiwiki.com/wiki/任务:"+quests[future.tab]);return;}if(home&&(upgrade?waxPage:orePage)){OpenUrl("https://ff14.huijiwiki.com/wiki/任务:"+(upgrade?"强化幻境武器":"制作幻境武器"));return;}if(OnLight()){if(Points.Sum()==40000)CopyLoc("盖罗尔特 (X:6.6 Y:7.1)");else OpenUrl("https://ff14.huijiwiki.com/wiki/任务:蕴藏属性之力的魔法球");return;}if(home&&!upgrade&&Waiting()){OpenUrl("https://ff14.huijiwiki.com/wiki/任务:幻境中的武器");return;}if(home&&upgrade){OpenUrl("https://ff14.huijiwiki.com/wiki/任务:古代工匠的技术");return;}if(home){if(first&&v.Sum()<18)Go(false);else{orePage=true;Go(true);Persist();}}else Select(-1);});Hook("Clear",()=>Get<TextBox>("Query").Clear());
