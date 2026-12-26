@@ -6,7 +6,7 @@ using System.IO.MemoryMappedFiles;
 using System.Text.RegularExpressions;
 using Advanced_Combat_Tracker;
 using System.Windows.Forms;
-[assembly:System.Reflection.AssemblyVersion("1.15.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.16.1.0")]
 public class PhantomBridge : IActPluginV1 {
 
  readonly Tracker state=new Tracker();
@@ -61,7 +61,7 @@ public class PhantomBridge : IActPluginV1 {
    LocalChannel.Write(paths,reported==""?"":current);
    ReadLog(reported);var latest=direct;if(latest!="")data=latest;
    LocalChannel.Write(map,data);
-   status.Text="幻武手记  v1.15.0    ·    本地连接正常\r\n\r\n请打开幻武手记.exe，设置进度后点击「置顶小窗」。\r\n需同时启用 FF14 解析插件和 OverlayPlugin。中途加载请重新切图。\r\n\r\n地图 ID / 回调 FATE / CE 信号数    "+data.Split('|')[0]+"  /  "+state.fates+"  /  "+state.ces+"\r\n日志路径    "+(reported==""?"等待 ACT 打开 Network 文件":"已通过本机会话上报");
+   status.Text="幻武手记  v1.16.1    ·    本地连接正常\r\n\r\n请打开幻武手记.exe，设置进度后点击「置顶小窗」。\r\n需同时启用 FF14 解析插件和 OverlayPlugin。中途加载请重新切图。\r\n\r\n地图 ID / 回调 FATE / CE 信号数    "+data.Split('|')[0]+"  /  "+state.fates+"  /  "+state.ces+"\r\n日志路径    "+(reported==""?"等待 ACT 打开 Network 文件":"已通过本机会话上报");
   }catch(Exception err){status.Text=err.Message;}
  }
  public void DeInitPlugin(){

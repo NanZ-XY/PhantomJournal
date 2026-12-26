@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 partial class Book {
  public class Late{
  public int tab,clay,given,waning,eclipse;
- public bool done,firstDone;
+ public bool done,firstDone,watchNorth,watchClay;public int mutedNorth;
  public bool[] parts=new bool[4],marks=new bool[59];
  public int[] gems=new int[3],fates=new int[6];
  public bool Valid(){return tab>=0&&tab<=6&&given>=0&&given<=4&&clay>=paid[given]&&clay<=1200&&waning>=0&&waning<=3&&eclipse>=0&&eclipse<=3&&parts!=null&&parts.Length==4&&marks!=null&&marks.Length==59&&gems!=null&&gems.Length==3&&gems.All(x=>x>=0&&x<=100)&&fates!=null&&fates.Length==6&&fates.All(x=>x>=0&&x<=5);}
@@ -62,11 +62,100 @@ partial class Book {
  Get<DockPanel>("Stage760").Visibility=Visibility.Collapsed;
  Get<Button>("Reset").Content="重置本步";body=Get<StackPanel>("LaterBody");body.Children.Clear();
  if(t==1)Clay();else if(t==4)GemsLate();else if(t==6)FinalLate();else OreLate(t==2);}
+ static string[] north="四颚斧花——提蔛|魔女复制体——卡洛菲斯提莉二重身|纯白守护者——雪石膏之剑|禁书化形——古术魔典|暗红尸骸——赤龙|暴食咒鬼——阿尔戈尔|残暴的母蜘蛛——新月阿剌克涅|叛逆使魔——负隅宝石兽|天道好轮回——魔亡灵法师|求道的人造人——神木巨人|诅咒的继承者——惨白魔人|魔法军团——小小法师|孤岛的绑架犯——诱拐魔|苏醒的多头龙——魔许德拉|拟态使魔——变形法师|被欺负的魔法罐|被吹飞的魔法罐|暴力牛魔——好战弥诺陶洛斯|诅咒宝珠——邪瞳|水边暴君——统领奇美拉|历战水马——凯尔派总领|魔界的叹息——妖艳魔花珊迪|自怨自艾的歌手——伊阿姆柏|狼占狗窝——遗迹冰狼|腐坏街道的守护者——忍耐基路伯|驾驭自然的巨兽——呼风狮鹫|仿制的蛇人偶——半灵美杜莎|高傲的雷兽——新月女王".Split('|');
+ static string liveHint="";
+ static TextBlock liveLabel;
+ static System.Collections.Generic.HashSet<int> said=new System.Collections.Generic.HashSet<int>();
+ static void LivePanel(StackPanel panel,bool island){
+ var toggle=new CheckBox{Content=island?"提醒未集齐的消幻晶 · 北征 FATE / CE":"推荐野外 FATE 并语音提醒 · 按常规 15 分钟估算",IsChecked=island?future.watchNorth:future.watchClay,Foreground=Brushes.White};
+ toggle.Click+=(s,a)=>{if(island)future.watchNorth=toggle.IsChecked==true;else future.watchClay=toggle.IsChecked==true;said.Clear();Persist();};
+ panel.Children.Add(toggle);
+ if(island){
+ var row=new WrapPanel();panel.Children.Add(row);
+ for(int k=0;k<3;k++){int bit=1<<k;var box=new CheckBox{Content="消幻晶 "+"αβγ"[k],IsChecked=(future.mutedNorth&bit)==0,Foreground=Brushes.White,Margin=new Thickness(0,6,18,4)};
+ box.Click+=(s,a)=>{future.mutedNorth^=bit;Persist();};row.Children.Add(box);}
+ }
+ liveLabel=Txt("等待 ACT 地图信号","9ED7FF");liveLabel.TextWrapping=TextWrapping.Wrap;panel.Children.Add(liveLabel);
+ }
+ static string DutyKey(string name){return name.Replace(" ","").Replace("　","").Replace("：",":");}
+ static void LateLive(string[] clears){
+ if(!Custom||!first)return;
+ if(future.tab==6){
+ foreach(string clear in clears){int i=Array.FindIndex(targets,24,x=>DutyKey(x)==DutyKey(clear));if(i>=24&&!future.marks[i]){future.marks[i]=true;Update();Status("ACT 已记录通关 · "+clear);last="";}}
+ return;}
+ if((future.tab!=1&&future.tab!=4)||liveLabel==null)return;
+ bool island=future.tab==4;
+ var fields=liveData.Split('|');int zone=0;int.TryParse(fields[0],out zone);
+ var active=new System.Collections.Generic.List<int>();var rows=new System.Collections.Generic.List<string>();
+ var calls=new System.Collections.Generic.List<string>();
+ bool enabled=island?future.watchNorth:future.watchClay;
+ int best=0;double score=double.MaxValue;string tip="";
+ if(fields.Length==2)foreach(var key in fields[1].Split(',')){
+ int id;if(!int.TryParse(key,out id))continue;
+ if(island){
+ int ix=id>=2072?id-2072+15:id-49;
+ if(zone!=1346||ix<0||ix>=28||(id<2072&&id>63)||future.gems.Sum()==300)continue;
+ int c="αβγ".IndexOf("αγβαββαγβγαβγαγγβαβγαβγβααγβ"[ix]);
+ if((future.mutedNorth&(1<<c))!=0||future.gems[c]>=100)continue;
+ string line=(ix<15?"紧急遭遇战 ":"危命任务 ")+north[ix]+"，"+("消幻晶 "+"αβγ"[c]);
+ rows.Add(line);active.Add(id);if(!said.Contains(id))calls.Add(line);
+ }else{
+ string[] r;if(zone<1187||zone>1192||!ids.TryGetValue(id,out r)||r[1]!="岛外"||int.Parse(r[0])!=zone-1187)continue;
+ DateTime end;int pct;logs.progress.TryGetValue(id,out pct);
+ if(!logs.expiry.TryGetValue(id,out end)){rows.Add(r[2]+" · "+pct+"% · 余时未知");continue;}
+ double sec=(end-DateTime.UtcNow).TotalSeconds;
+ string line=r[2]+" · "+pct+"% · 估剩 "+TimeSpan.FromSeconds(Math.Max(0,sec)).ToString(@"mm\:ss");
+ bool skip=sec<=180||pct>=85;
+ rows.Add(line+(skip?" · 不推荐":""));active.Add(id);
+ double rank=sec+pct*6;
+ if(!skip&&rank<score){score=rank;best=id;tip="优先 "+r[2]+"，预计剩余 "+(int)(sec/60)+" 分 "+(int)(sec%60)+" 秒";}
+ }}
+ if(!island&&best!=0&&future.clay<1200){rows.Insert(0,tip);if(!said.Contains(best))calls.Add(tip);}
+ said.IntersectWith(active);
+ if(enabled&&voice&&calls.Count>0&&Speak(String.Join("。",calls))){if(island)said.UnionWith(active);else said.Add(best);}
+ string text=rows.Count==0?(island?"等待北征活动":"等待黄金地区野外 FATE · 余时不明、≤3 分钟或进度 ≥85% 不推荐"):String.Join("\n",rows);
+ if(text!=liveHint){last="";liveHint=text;}liveLabel.Text=text;
+ }
+ static void PlanTome(int cost){
+ if(!balance.HasValue){Status("请先填入数理余额");return;}
+ if(cost<=balance.Value){Status("余额充足");return;}
+ var dir=new System.IO.DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+ while(dir!=null&&dir.Parent!=null){
+ string path=System.IO.Path.Combine(dir.FullName,"数理助手","app.py");
+ if(System.IO.File.Exists(path)&&Confirm("使用本机数理笔记规划 "+(cost-balance.Value)+" 数理？\n"+path)){
+ try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("python","\""+path+"\" "+cost+" "+balance.Value){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=System.IO.Path.GetDirectoryName(path)});}catch{Status("无法启动数理笔记，请检查 Python");}return;}
+ dir=dir.Parent;}
+ Status("未找到数理助手目录，请将它与幻武手记并排放置");
+ }
+ static async void PastDuties(){
+ var record=future;var dir=effective;Status("正在核对最近 7 天 ACT 通关…");
+ try{
+ var names=await System.Threading.Tasks.Task.Run(()=>{
+ var found=new System.Collections.Generic.HashSet<string>();
+ var since=DateTime.UtcNow.AddDays(-7);
+ foreach(var f in ZoneLog.Files(dir).Where(x=>x.LastWriteTimeUtc>=since)){
+ string name="";
+ using(var fs=f.Open(System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.ReadWrite|System.IO.FileShare.Delete))
+ using(var input=new System.IO.StreamReader(fs)){
+ string line;while((line=input.ReadLine())!=null){
+ if(line.StartsWith("01|")){name="";continue;}
+ if(line.StartsWith("00|")&&line.Contains("|0839||“")&&line.Contains("”任务开始。")){
+ var a=line.Split('|');DateTimeOffset when;name="";
+ if(a.Length>4&&a[4].Length>7&&DateTimeOffset.TryParse(a[1],out when)&&when.UtcDateTime>=since)name=DutyKey(a[4].Substring(1,a[4].Length-7));}
+ if(name!=""&&line.StartsWith("33|")&&line.Split('|').ElementAtOrDefault(3)=="40000003"){found.Add(name);name="";}
+ }}}
+ return found;});
+ if(closing||record!=future||!Custom||future.tab!=6||!first)return;
+ var missing=Enumerable.Range(24,35).Where(i=>!future.marks[i]&&names.Contains(DutyKey(targets[i]))).ToArray();
+ if(missing.Length==0){Status("最近 7 天没有匹配到未勾选的通关记录，请检查日志目录");return;}
+ if(Confirm("近 7 天日志可能包含其他角色或接任务前的记录。确认全部补录？\n"+String.Join("、",missing.Select(i=>targets[i])))){foreach(int i in missing)future.marks[i]=true;Update();}
+ }catch{Status("历史读取失败，请检查 ACT 日志目录");}
+ }
  static void Clay(){
  int n=future.clay,g=future.given;
  HeadLate(steps[1],n,1200,g==4?"四轮已交付 · 与盖罗尔特对话后接取「新生幻境武器」。":"幻境村 · 盖罗尔特 X 6.7 Y 7.1　已交 "+paid[g]+"　背包 "+(n-paid[g])+"　下轮还缺 "+Math.Max(0,paid[g+1]-n));
  var p=CardLate("累计获得（含已交付）　·　100 → 200 → 300 → 600",21494);
- var r=Counter(p,n,1200,x=>future.clay=x,paid[g]);
+ LivePanel(p,false);var r=Counter(p,n,1200,x=>future.clay=x,paid[g]);
  if(g<4){var b=Btn("确认已交第 "+(g+1)+" 轮 × "+(paid[g+1]-paid[g]),()=>{future.given++;Update();},true);b.IsEnabled=n>=paid[g+1];r.Children.Add(b);}
  if(g>0)r.Children.Add(Btn("撤销上轮交付",()=>{future.given--;Update();}));
  p=CardLate("获得途径　·　每次结算后点击记录，可提前攒齐");
@@ -77,6 +166,7 @@ partial class Book {
  p.Children.Add(Btn("查看黏土来源 ↗",()=>OpenUrl("https://ff14.huijiwiki.com/wiki/物品:水晶混合黏土")));}
  static void GemsLate(){
  int sum=future.gems.Sum();HeadLate("消幻晶",sum,300,sum==300?"三种已齐，交给幻境村盖罗尔特 X 6.7 Y 7.1。":"北征 FATE +3、CE +10（塔除外）　按实际掉落的种类记录，或选择对应随机任务。");
+ LivePanel(CardLate("北征 · 活动提醒"),true);
  for(int k=0;k<3;k++){int i=k,n=future.gems[i],v=i==0?13:5;
  var p=CardLate("消幻晶 "+"αβγ"[i]+"　·　"+types[i]+"　还需 "+((100-n+v-1)/v)+" 次随机",new[]{26229,26231,26230}[i]);
  var r=Counter(p,n,100,x=>future.gems[i]=x);
@@ -91,7 +181,7 @@ partial class Book {
  var r=new StackPanel{Orientation=Orientation.Horizontal};p.Children.Add(r);
  r.Children.Add(Txt("共享余额　","AFBDD0"));var input=new TextBox{Width=80,Text=balance.ToString(),MaxLength=4,VerticalContentAlignment=VerticalAlignment.Center};r.Children.Add(input);
  r.Children.Add(Btn("保存余额",()=>{int x;if(int.TryParse(input.Text,out x)&&x>=0){Get<TextBox>("Balance").Text=x.ToString();Update();}else MessageBox.Show("请填写有效余额");},true));
- if(balance.HasValue)r.Children.Add(Txt(balance>=need?"　余额充足":"　还差 "+(need-balance.Value),"9ED7FF"));
+ r.Children.Add(Btn("数理笔记 · 规划缺口",()=>PlanTome(need)));if(balance.HasValue)r.Children.Add(Txt(balance>=need?"　余额充足":"　还差 "+(need-balance.Value),"9ED7FF"));
  p.Children.Add(Btn("复制兑换位置　尔密娜 X 6.9 Y 7.3",()=>CopyLoc("尔密娜 (X:6.9 Y:7.3)")));
  p.Children.Add(Btn("复制交付位置　多多库利 X 6.7 Y 7.1",()=>CopyLoc("多多库利 (X:6.7 Y:7.1)")));
  p.Children.Add(Btn("开始下一件",()=>{if(Confirm("清零本页矿石，保留首件记录，切换为后续武器？")){if(wan)future.waning=0;else future.eclipse=0;SetFirst(false);}}));}
@@ -102,6 +192,7 @@ partial class Book {
  if(!first){p.Children.Add(Btn(future.done?"已兑换 · 开始下一件":"确认已兑换",()=>{future.done=!future.done;Update();},true));return;}
  if(n==89)p.Children.Add(Btn(future.firstDone?"已领取秘影 · 撤销":"确认已领取秘影",()=>{future.firstDone=!future.firstDone;Update();},true));
  else future.firstDone=false;
+ p.Children.Add(Btn("核对近 7 天通关 · 确认后补录",PastDuties));p.Children.Add(Label760("ACT 自动记录当前页的通关 · 已完成 "+future.marks.Skip(24).Count(x=>x)+" / 35 · 未勾选为待完成"));
  p.Children.Add(Label760("副本各通关一次，讨伐和大型任务选择普通难度。怪物按游戏内目标完成状态勾选。"));
  string[] labels="奥阔帕恰 克扎玛乌卡 亚克特尔树海 夏劳尼荒野 遗产之地 活着的记忆 练级迷宫 百级迷宫 讨伐歼灭战 团队任务 阿卡狄亚".Split();
  int[] at={0,4,8,12,16,20,24,29,37,44,47,59};
@@ -112,6 +203,12 @@ partial class Book {
  for(int j=at[i];j<at[i+1];j++){int ix=j;var check=new CheckBox{Content=targets[ix],Margin=new Thickness(0,9,20,4),IsChecked=future.marks[ix],Foreground=B("D9E6F4")};check.Click+=(s,e)=>{future.marks[ix]=check.IsChecked==true;Update();};w0.Children.Add(check);}
  }}
  static void CheckLate(DockPanel root){
+ var demo=new Tracker();demo.Accept("01|time|542|North");demo.Accept("259|time|0000|0078|0000|09|00|01|00|00");
+ if(demo.Snapshot()!="1346|57"||north.Length!=28)throw new Exception("north");
+ var journal=new ZoneLog();string stamp=DateTime.UtcNow.ToString("o");
+ journal.Apply("00|"+stamp+"|0839||“永恒女王歼灭战”任务开始。|",DateTime.MinValue);
+ journal.Apply("33|"+stamp+"|0|40000003|",DateTime.MinValue);
+ if(journal.TakeClears().Single()!="永恒女王歼灭战")throw new Exception("clear");
  if(new Late{given=5}.Valid()||new Late{marks=null}.Valid()||new Late{given=3,clay=300}.Valid()||new Late{tab=7}.Valid())throw new Exception("invalid save");
  for(int j=0;j<3;j++)for(int i=0;i<7;i++){Enter(i);if(!Parse(Json()).future.Valid())throw new Exception("navigation");}
  Enter(1);future.clay=337;future.given=2;Update();SavePanel(root,"clay.png");

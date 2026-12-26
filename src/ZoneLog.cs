@@ -94,7 +94,7 @@ public sealed class ZoneLog {
       offset=fs.Position-n+j+1;
       if(line.Length>3){
        var bytes=line.GetBuffer();
-       if((bytes[0]==48&&bytes[1]==49&&bytes[2]==124)||(bytes[0]==50&&bytes[1]==53&&(bytes[2]==56||bytes[2]==57)&&bytes[3]==124))
+       if((bytes[0]==51&&bytes[1]==51&&bytes[2]==124)||(bytes[0]==48&&bytes[1]==48&&bytes[2]==124&&bytes[3]==50&&line.Length>41&&IsStart(bytes,(int)line.Length)&&Encoding.UTF8.GetString(bytes,0,(int)line.Length).Contains("任务开始。"))||(bytes[0]==48&&bytes[1]==49&&bytes[2]==124)||(bytes[0]==50&&bytes[1]==53&&(bytes[2]==56||bytes[2]==57)&&bytes[3]==124))
         Apply(Encoding.UTF8.GetString(bytes,0,(int)line.Length).TrimEnd('\r'),start);
       }
       line.SetLength(0);
@@ -104,6 +104,10 @@ public sealed class ZoneLog {
   }
   Label=best.FullName.IndexOf("DieMoe",StringComparison.OrdinalIgnoreCase)>=0?"呆萌日志":"ACT 日志";
   return Map==""?"":tracker.Snapshot();
+ }
+ static bool IsStart(byte[] b,int n){
+ int i=Array.IndexOf(b,(byte)124,3,n-3);
+ return i>0&&i+6<n&&b[i+1]==48&&b[i+2]==56&&b[i+3]==51&&b[i+4]==57;
  }
  static long LastZone(FileStream fs,long end){
   var buf=new byte[65540];long pos=end;
@@ -115,11 +119,26 @@ public sealed class ZoneLog {
   }
   return Math.Max(0,end-65536);
  }
- void Apply(string line,DateTime start){
+ public Dictionary<int,DateTime> expiry=new Dictionary<int,DateTime>();
+ public Dictionary<int,int> progress=new Dictionary<int,int>();
+ public List<string> clears=new List<string>();
+ DateTime entered;string duty="";
+ public string[] TakeClears(){var a=clears.ToArray();clears.Clear();return a;}
+ internal void Apply(string line,DateTime start){
   string[] r=line.Split('|');DateTimeOffset at;
   if(r.Length<4||!DateTimeOffset.TryParse(r[1],CultureInfo.InvariantCulture,DateTimeStyles.None,out at)||at.UtcDateTime<start)return;
-  if(r[0]=="01"){switches++;Map=r[3];}
-  else if(DateTime.UtcNow-at.UtcDateTime>TimeSpan.FromMinutes(r[0]=="259"?3:15))return;
+  if(r[0]=="01"){switches++;Map=r[3];entered=at.UtcDateTime;expiry.Clear();progress.Clear();duty="";}
+  else if(r[0]=="00"&&r.Length>4&&r[2]=="0839"&&r[4].StartsWith("“")&&r[4].EndsWith("”任务开始。")){duty=r[4].Substring(1,r[4].Length-7);return;}
+  else if(r[0]=="33"){if(r[3]=="40000003"&&duty!=""){clears.Add(duty);duty="";}return;}
+  else if(DateTime.UtcNow-at.UtcDateTime>TimeSpan.FromMinutes(r[0]=="259"?3:Map.Contains("北征")?20:15))return;
+  int id,pct;
+  if(r[0]=="258"&&r.Length>5&&int.TryParse(r[4],NumberStyles.HexNumber,null,out id)&&int.TryParse(r[5],NumberStyles.HexNumber,null,out pct)){
+   if(r[2]=="Remove"||pct>=100){expiry.Remove(id);progress.Remove(id);}
+   else{
+    if(!progress.ContainsKey(id)&&r[2]=="Add"&&pct==0&&entered!=default(DateTime)&&(at.UtcDateTime-entered).TotalSeconds>15)expiry[id]=at.UtcDateTime.AddMinutes(15);
+    progress[id]=pct;
+   }
+  }
   tracker.Accept(line,at.UtcDateTime);
  }
 }

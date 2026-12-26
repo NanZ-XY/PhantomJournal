@@ -1,4 +1,4 @@
-﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="幻武手记  ·  幻境武器     v1.15.0" Width="1020" Height="820" MinWidth="920" MinHeight="620" WindowStartupLocation="CenterScreen" Background="#0C1521" Foreground="#F2F3F5" FontFamily="Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True">
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="幻武手记  ·  幻境武器     v1.16.1" Width="1020" Height="820" MinWidth="920" MinHeight="620" WindowStartupLocation="CenterScreen" Background="#0C1521" Foreground="#F2F3F5" FontFamily="Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True">
 <Window.Resources>
 <LinearGradientBrush x:Key="PanelFill" StartPoint="0,0" EndPoint="0.7,1"><GradientStop Color="#22354A" Offset="0"/><GradientStop Color="#172738" Offset="0.65"/><GradientStop Color="#152231" Offset="1"/></LinearGradientBrush>
 <LinearGradientBrush x:Key="Night" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#122234" Offset="0"/><GradientStop Color="#0B131F" Offset="0.58"/><GradientStop Color="#172A3E" Offset="1"/></LinearGradientBrush>
@@ -81,7 +81,7 @@
 <TextBox Name="Balance" VerticalContentAlignment="Center" TextAlignment="Center" Width="72" Height="30" Margin="10,0" BorderBrush="#4A6380" MaxLength="4" ToolTip="可选，输入兑换后的游戏余额，不自动扣除"/>
 
 </StackPanel>
-<StackPanel Margin="0,5,0,0" Orientation="Horizontal"><TextBlock Name="Gap" VerticalAlignment="Center" Foreground="#F2D499" FontSize="13"/></StackPanel>
+<StackPanel Margin="0,5,0,0" Orientation="Horizontal"><Button Name="PlanTome">数理笔记 · 规划缺口</Button><TextBlock Name="Gap" VerticalAlignment="Center" Foreground="#F2D499" FontSize="13"/></StackPanel>
 </StackPanel></Border>
 <TextBlock Margin="0,9,0,4" Foreground="#AFBDD0" FontSize="12">幻境村　·　点击坐标复制</TextBlock>
 <DockPanel><Button Name="Buy" DockPanel.Dock="Right" Foreground="#9ED7FF">X 6.9　Y 7.3</Button><TextBlock Name="BuyLabel" VerticalAlignment="Center">尔密娜　　兑换新月矿石</TextBlock></DockPanel>

@@ -66,7 +66,7 @@ partial class Book {
  var list=M<StackPanel>("Hits");list.Children.Clear();
  var title=M<TextBlock>("Place");
  Action<string> note=s=>{var t=Txt(s,"ECF3F9",13);t.TextWrapping=TextWrapping.Wrap;t.Margin=new Thickness(2,4,0,3);list.Children.Add(t);};
- if(Custom){title.Text=quests[future.tab];note(Get<TextBlock>("Total").Text);note(lateHint);return;}
+ if(Custom){title.Text=quests[future.tab];note(Get<TextBlock>("Total").Text);if(future.tab==1||future.tab==4)note(liveHint);note(lateHint);return;}
  if(OnLight()){
  title.Text="魔球盘　"+Points.Sum()+" / 40000";
  for(int i=0;i<4;i++)if(Points[i]<10000)note("绿红黄蓝"[i]+" · "+types[i]+"　差 "+(10000-Points[i])+"　"+("保底 "+Estimate[i]+" 次"));

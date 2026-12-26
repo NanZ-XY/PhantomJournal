@@ -28,14 +28,14 @@ public class Tracker {
   if(kind=="01"){zone=Hex(a[0]);live.Clear();return;}
   int id;
   if(kind=="102"&&a.Length>=4){
-   fates++;id=Hex(a[2]);if(id<1860||id>1977)return;
+   fates++;id=Hex(a[2]);if((id<1860||id>1977)&&(zone!=1346||id<2072||id>2084))return;
    if(a[0]=="Remove"||Hex(a[3])>=100){live.Remove(id);return;}
    if(a[0]!="Add"&&a[0]!="Update")return;
-   live[id]=now.AddMinutes(15);
+   if(zone!=1346||!live.ContainsKey(id)||live[id]<=now)live[id]=now.AddMinutes(zone==1346?20:15);
   }
-  if(kind=="103"&&zone==1252&&a.Length>=6){
+  if(kind=="103"&&(zone==1252||zone==1346)&&a.Length>=6){
    ces++;int key=Hex(a[3]),stage=Hex(a[5]);if(key<1||key>15)return;
-   id=32+key;
+   id=(zone==1346?48:32)+key;
    if(stage!=1&&stage!=2){live.Remove(id);return;}
    int seconds=Hex(a[1]);live[id]=now.AddSeconds(seconds>0?Math.Min(180,seconds):180);
   }

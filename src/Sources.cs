@@ -53,13 +53,14 @@ partial class Book {
     if(pipe!=""&&!pipe.StartsWith("0|")){data=pipe;src="ACT 桥接";name="";}
     else if(pipe=="0|")src="桥接未报地图 · 请检查日志目录";
    }
+   var clears=logs.TakeClears();
    w.Dispatcher.BeginInvoke(new Action(delegate{
     reading=0;if(path!=logFolder)return;
     locationMode=(path!=""&&mode!="手动指定"?"手动目录无效 · ":"")+mode;
     if(!resolved||!String.Equals(effective,selected,StringComparison.OrdinalIgnoreCase)){
      resolved=true;effective=selected;latestScan=DateTime.MinValue;Scan();
     }
-    liveData=data;mapName=name;feed=src;CheckEvents();
+    liveData=data;mapName=name;feed=src;CheckEvents();LateLive(clears);
     if(name==""&&data!=""){
      int z;if(int.TryParse(data.Split('|')[0],out z))mapName=z==1252?"新月岛南征":z==1278?"幻境村":z>=1187&&z<=1192?zones[z-1187]:"区域 "+z;
     }
