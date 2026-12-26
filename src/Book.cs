@@ -10,7 +10,7 @@ using System.Windows.Markup;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 using System.Collections.Generic;
-[assembly:AssemblyVersion("1.16.1.0")]
+[assembly:AssemblyVersion("1.17.0.0")]
 partial class Book {
  static Window w;
  static bool closing;

@@ -16,8 +16,66 @@ partial class Book {
  static bool crystalsMode;
  static string prefs=Path.Combine(Path.GetDirectoryName(file),"window.txt");
  static T M<T>(string n){return (T)mini.FindName(n);}
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint key);
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
+ [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int ReadStyle(IntPtr h,int index);
+ [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowLongW")] static extern int WriteStyle(IntPtr h,int index,int style);
+ static IntPtr miniHandle;
+ static int hotId;
+ static bool passing;
+ static string hotFile=Path.Combine(Path.GetDirectoryName(file),"mini-key.txt");
+ static string hotText;
+ static void ReleaseKey(){
+ if(hotId!=0)UnregisterHotKey(miniHandle,hotId);
+ hotId=0;
+ }
+ static void SetPass(bool on){
+ if(on&&hotId==0)return;
+ int style=ReadStyle(miniHandle,-20);
+ WriteStyle(miniHandle,-20,on?style|32:style&~32);
+ passing=(ReadStyle(miniHandle,-20)&32)!=0;
+ var label=M<TextBlock>("PassInfo");
+ label.Text=passing?"鼠标穿透中　按 "+hotText+" 恢复操作":"未能开启鼠标穿透";
+ label.Visibility=passing||on?Visibility.Visible:Visibility.Collapsed;
+ if(passing)M<StackPanel>("Options").Visibility=Visibility.Collapsed;
+ }
+ static IntPtr OnMiniKey(IntPtr h,int msg,IntPtr wp,IntPtr lp,ref bool handled){
+ if(msg==0x312&&hotId!=0&&wp.ToInt32()==hotId&&mini.IsVisible){
+ SetPass(!passing);handled=true;
+ }
+ return IntPtr.Zero;
+ }
+ static void BindPass(bool save){
+ var a=M<ComboBox>("Mods");var b=M<ComboBox>("Letter");
+ string combo=a.SelectedItem+"+"+b.SelectedItem;
+ var hint=M<TextBlock>("KeyHint");
+ if(hotId==0||hotText!=combo){
+ int next=hotId==721?722:721;
+ uint vk=(uint)System.Windows.Input.KeyInterop.VirtualKeyFromKey((System.Windows.Input.Key)Enum.Parse(typeof(System.Windows.Input.Key),b.SelectedItem.ToString()));
+ if(!RegisterHotKey(miniHandle,next,0x4000u|new uint[]{3,6,5,7}[a.SelectedIndex],vk)){
+ hint.Text="快捷键被占用，请换键"+(hotId==0?"":"。仍用 "+hotText);
+ M<Button>("Pass").IsEnabled=hotId!=0;return;
+ }
+ ReleaseKey();hotId=next;hotText=combo;
+ }
+ M<Button>("Pass").IsEnabled=true;
+ hint.Text="按 "+hotText+" 开关穿透 · 仅置顶时生效";
+ if(save)try{Directory.CreateDirectory(Path.GetDirectoryName(file));File.WriteAllText(hotFile,a.SelectedIndex+","+b.SelectedIndex);}catch{hint.Text=hotText+" 仅本次有效，保存失败";}
+ }
+ static void SetupPass(){
+ var a=M<ComboBox>("Mods");var b=M<ComboBox>("Letter");
+ foreach(string m in new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift","Ctrl+Alt+Shift"})a.Items.Add(m);
+ for(char c='A';c<='Z';c++)b.Items.Add(c.ToString());
+ for(int i=1;i<=11;i++)b.Items.Add("F"+i);
+ a.SelectedIndex=0;b.SelectedIndex=15;
+ if(!testing)try{var p=File.ReadAllText(hotFile).Split(',').Select(int.Parse).ToArray();
+ if(p.Length==2&&p[0]>=0&&p[0]<4&&p[1]>=0&&p[1]<b.Items.Count){a.SelectedIndex=p[0];b.SelectedIndex=p[1];}}catch{}
+ mini.SourceInitialized+=(s,e)=>{miniHandle=new System.Windows.Interop.WindowInteropHelper(mini).Handle;System.Windows.Interop.HwndSource.FromHwnd(miniHandle).AddHook(OnMiniKey);};
+ M<Button>("ApplyKey").Click+=(s,e)=>BindPass(true);
+ M<Button>("Pass").Click+=(s,e)=>SetPass(true);
+ }
  static void SetupMini(){
- mini=(Window)XamlReader.Parse(Read("mini"));mini.Icon=w.Icon;
+ mini=(Window)XamlReader.Parse(Read("mini"));mini.Icon=w.Icon;SetupPass();
  var area=M<ComboBox>("Area");
  area.Items.Add("自动识别 · ACT 实时");area.Items.Add("手动查表 · 新月岛南征");
  foreach(string z in zones)area.Items.Add("手动查表 · "+z);
@@ -43,13 +101,13 @@ partial class Book {
  }
  static void ReturnMain(){
  if(closing||w.Dispatcher.HasShutdownStarted)return;
- timer.Stop();M<StackPanel>("Options").Visibility=Visibility.Collapsed;try{Directory.CreateDirectory(Path.GetDirectoryName(file));File.WriteAllLines(prefs,new[]{(int)M<Slider>("Alpha").Value,(int)mini.Left,(int)mini.Top}.Select(n=>n.ToString()));}catch{}
+ SetPass(false);ReleaseKey();timer.Stop();M<StackPanel>("Options").Visibility=Visibility.Collapsed;try{Directory.CreateDirectory(Path.GetDirectoryName(file));File.WriteAllLines(prefs,new[]{(int)M<Slider>("Alpha").Value,(int)mini.Left,(int)mini.Top}.Select(n=>n.ToString()));}catch{}
  w.Show();mini.Hide();w.Activate();
  }
  static void PinMini(){
  if(mini==null)SetupMini();
  crystalsMode=!home||(!upgrade&&!orePage&&first&&v.Sum()<18);
- last="";RefreshMini();mini.Show();w.Hide();timer.Start();
+ last="";RefreshMini();mini.Show();BindPass(false);w.Hide();timer.Start();
  }
  static string Receive(string channel=LocalChannel.Id){
  try{using(var m=MemoryMappedFile.OpenExisting(channel,MemoryMappedFileRights.Read))
@@ -159,7 +217,14 @@ partial class Book {
  else retryVoice=DateTime.UtcNow.AddSeconds(10);
  }
  static void MiniTest(){
- SetupMini();crystalsMode=true;var keep=v;v=new int[6];
+ SetupMini();
+ new System.Windows.Interop.WindowInteropHelper(mini).EnsureHandle();
+ BindPass(false);
+ if(hotId==0){M<ComboBox>("Mods").SelectedIndex=3;M<ComboBox>("Letter").SelectedIndex=35;BindPass(false);}
+ if(hotId==0)throw new Exception("register");
+ SetPass(true);if(!passing)throw new Exception("pass");
+ SetPass(false);ReleaseKey();if(passing)throw new Exception("restore");
+ crystalsMode=true;var keep=v;v=new int[6];
  var hits=Matches("1252|36,1962,36");
  if(hits.Count!=2||!hits[36].Contains("死亡爪，青色半魂晶")||!hits[1962].Contains("纳木")||Matches("1187|36").Count!=0)throw new Exception("speech events");
  v[0]=3;if(Matches("1252|36,1962").Count!=0)throw new Exception("completed");v[0]=0;
