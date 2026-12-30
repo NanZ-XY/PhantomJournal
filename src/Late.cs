@@ -30,7 +30,7 @@ partial class Book {
  if(t==1)future.given=future.clay=0;
  if(t==2)future.waning=0;if(t==5)future.eclipse=0;
  if(t==4)future.gems=new int[3];
- if(t==6){if(first){future.marks=new bool[59];future.fates=new int[6];future.firstDone=false;}else future.done=false;}Update();}
+ if(t==6){ClearBattle();if(first){future.marks=new bool[59];future.fates=new int[6];future.firstDone=false;}else future.done=false;}Update();}
  static StackPanel body;
  static StackPanel CardLate(string name,int id=0){
  var p=new StackPanel();body.Children.Add(new Border{Background=PanelInk(),BorderBrush=B("3B5066"),BorderThickness=new Thickness(1),Child=p,Padding=new Thickness(18,12,18,12),Margin=new Thickness(0,0,0,9),CornerRadius=new CornerRadius(10)});
@@ -81,7 +81,7 @@ partial class Book {
  static void LateLive(string[] clears){
  if(!Custom||!first)return;
  if(future.tab==6){
- foreach(string clear in clears){int i=Array.FindIndex(targets,24,x=>DutyKey(x)==DutyKey(clear));if(i>=24&&!future.marks[i]){future.marks[i]=true;Update();Status("ACT 已记录通关 · "+clear);last="";}}
+ foreach(string clear in clears){int i=Array.FindIndex(targets,24,x=>DutyKey(x)==DutyKey(clear));if(i>=24&&!future.marks[i]){future.marks[i]=true;recentBattle="已通关 · "+clear;Update();Status("ACT 已记录通关 · "+clear);last="";}}
  return;}
  if((future.tab!=1&&future.tab!=4)||liveLabel==null)return;
  bool island=future.tab==4;
@@ -185,27 +185,115 @@ partial class Book {
  p.Children.Add(Btn("复制兑换位置　尔密娜 X 6.9 Y 7.3",()=>CopyLoc("尔密娜 (X:6.9 Y:7.3)")));
  p.Children.Add(Btn("复制交付位置　多多库利 X 6.7 Y 7.1",()=>CopyLoc("多多库利 (X:6.7 Y:7.1)")));
  p.Children.Add(Btn("开始下一件",()=>{if(Confirm("清零本页矿石，保留首件记录，切换为后续武器？")){if(wan)future.waning=0;else future.eclipse=0;SetFirst(false);}}));}
+ static int[] cuts={0,4,8,12,16,20,24,29,37,44,47,59},pending=new int[6];
+ static string[] groups={"奥阔帕恰山","克扎玛乌卡湿地","亚克特尔树海","夏劳尼荒野","遗产之地","活着的记忆","练级迷宫","顶级迷宫","普通讨伐","团队任务","大型任务"};
+ static int battleFocus=-1,currentDuty=-1;
+ static string recentBattle="";
+ static bool missingBattle;
+ static System.Collections.Generic.HashSet<int> nearby=new System.Collections.Generic.HashSet<int>();
+ static System.Collections.Generic.HashSet<string> seenBattle=new System.Collections.Generic.HashSet<string>();
+ static void ClearBattle(){nearby.Clear();pending=new int[6];battleFocus=-1;recentBattle="";last="";}
+ static int Left(int k){return Enumerable.Range(cuts[k],cuts[k+1]-cuts[k]).Count(i=>!future.marks[i])+(k<6?5-future.fates[k]:0);}
+ static void BattleTick(string[] signals,string duty){
+ if(!first||!Custom||future.tab!=6){currentDuty=-1;return;}
+ int active=Array.FindIndex(targets,24,x=>DutyKey(x)==DutyKey(duty));
+ if(active!=currentDuty){currentDuty=active;last="";}
+ bool changed=false;
+ foreach(string signal in signals){
+ var a=signal.Split('|');int k=int.Parse(a[0]);
+ if(a[1]=="gold"){
+ if(future.fates[k]+pending[k]>=5||!seenBattle.Add(signal))continue;
+ pending[k]++;recentBattle=zones[k]+" · 双色宝石结算，请确认金牌";changed=true;continue;}
+ int ix=Array.IndexOf(targets,a[2],4*k,4);
+ if(ix<0||future.marks[ix]||!seenBattle.Add(signal))continue;
+ if(a[1]=="mine"){future.marks[ix]=true;nearby.Remove(ix);recentBattle="本人击杀 · "+targets[ix];}
+ else{if(!nearby.Add(ix))continue;recentBattle="附近击杀 · "+targets[ix]+"，请核对知见水晶";}
+ changed=true;
+ }
+ if(changed){Update();last="";Status(recentBattle);}
+ }
+ static void Gold(int k,bool yes){
+ if(pending[k]>0)pending[k]--;
+ if(yes)future.fates[k]=Math.Min(5,future.fates[k]+1);
+ recentBattle=zones[k]+" · 金牌 "+future.fates[k]+"/5";BattleRefresh();
+ }
+ static void BattleRefresh(){Update();last="";if(mini!=null&&mini.IsVisible)RefreshMini();}
+ static void BattleSummary(StackPanel p){
+ var row=new WrapPanel{Margin=new Thickness(0,8,0,6)};p.Children.Add(row);
+ foreach(var t in new[]{"野怪  "+future.marks.Take(24).Count(x=>x)+" / 24","金牌  "+future.fates.Sum()+" / 30","副本  "+future.marks.Skip(24).Count(x=>x)+" / 35"}){
+ var label=Txt(t,"9ED7FF",16);label.Margin=new Thickness(0,0,24,0);row.Children.Add(label);}
+ row.Children.Add(Btn(missingBattle?"显示全部":"只看未完成",()=>{missingBattle=!missingBattle;Update();}));
+ row.Children.Add(Btn(battleFocus<0?"小窗 · 自动跟随":"取消固定 · "+groups[battleFocus],()=>{battleFocus=-1;BattleRefresh();}));
+ p.Children.Add(Label760("ACT 可确认的本人击杀自动勾选。双色宝石仅提示结算，金牌请核对后确认。"));
+ if(recentBattle!="")p.Children.Add(Txt(recentBattle,"F2D499"));
+ }
+ static void BattleMini(StackPanel list,TextBlock title,Action<string> note,int choice){
+ int total=future.marks.Count(x=>x)+future.fates.Sum();
+ title.Text="知见水晶  "+total+"/89";
+ if(total==89){note(future.firstDone?"已领取秘影":"交付 · 幻境村 盖罗尔特 X6.6 Y7.1");return;}
+ int z;int.TryParse(liveData.Split('|')[0],out z);
+ int k=battleFocus;
+ if(k<0&&choice>=2)k=choice-2;
+ if(k<0&&currentDuty>=24)k=Enumerable.Range(6,5).First(g=>cuts[g+1]>currentDuty);
+ if(k<0&&z>=1187&&z<=1192)k=z-1187;
+ if(k<0)k=Enumerable.Range(0,11).First(g=>Left(g)>0);
+ int group=k;
+ var bar=new DockPanel();
+ var next=Btn("下一组",()=>{battleFocus=Enumerable.Range(1,11).Select(i=>(group+i)%11).First(i=>Left(i)>0);last="";RefreshMini();});
+ DockPanel.SetDock(next,Dock.Right);bar.Children.Add(next);
+ if(battleFocus>=0){var auto=Btn("跟随",()=>{battleFocus=-1;M<ComboBox>("Area").SelectedIndex=0;last="";RefreshMini();});DockPanel.SetDock(auto,Dock.Right);bar.Children.Add(auto);}
+ bar.Children.Add(Txt(groups[k]+" · 缺 "+Left(k),"F2D499",13));list.Children.Add(bar);
+ if(currentDuty>=24)note((future.marks[currentDuty]?"已记录 · ":"通关目标 · ")+targets[currentDuty]);
+ if(k<6){
+ var row=new StackPanel{Orientation=Orientation.Horizontal};
+ row.Children.Add(Txt("金牌 "+future.fates[k]+"/5  ","9ED7FF"));
+ if(future.fates[k]<5)row.Children.Add(Btn(pending[k]>0?"确认金牌 +1":"金牌 +1",()=>Gold(group,true)));
+ if(pending[k]>0)row.Children.Add(Btn("忽略 "+pending[k],()=>Gold(group,false)));
+ list.Children.Add(row);
+ }
+ foreach(int j in Enumerable.Range(cuts[k],cuts[k+1]-cuts[k]).Where(i=>!future.marks[i]).OrderByDescending(i=>nearby.Contains(i))){
+ int ix=j;var row=new DockPanel{Margin=new Thickness(0,2,0,1)};
+ var done=Btn(nearby.Contains(ix)?"确认":"完成",()=>{future.marks[ix]=true;nearby.Remove(ix);BattleRefresh();});DockPanel.SetDock(done,Dock.Right);row.Children.Add(done);
+ var text=Txt((nearby.Contains(ix)?"附近 · ":"")+targets[ix],nearby.Contains(ix)?"F2D499":"FFFFFF",13);
+ text.TextWrapping=TextWrapping.Wrap;row.Children.Add(text);list.Children.Add(row);}
+ if(Left(k)==0)note("本组已齐 · 下一站 "+groups[Enumerable.Range(1,11).Select(i=>(group+i)%11).First(i=>Left(i)>0)]);
+ if(k<6&&future.fates[k]<5&&z==1187+k){
+ var fields=liveData.Split('|');
+ if(fields.Length==2)foreach(var s in fields[1].Split(',')){int id;string[] r;if(int.TryParse(s,out id)&&ids.TryGetValue(id,out r)&&r[1]=="岛外"&&r[0]==k.ToString())note("FATE · "+r[2]);}}
+ if(recentBattle!="")note(recentBattle);
+ }
  static void FinalLate(){
  int n=future.marks.Count(x=>x)+future.fates.Sum();
- HeadLate("秘影 · 795",first?n:(future.done?1:0),first?89:1,first?(n==89?"携带蚀影武器和记录水晶交给盖罗尔特，选择属性。":"幻境村利迪尔赛尔接取「幻境武器的最终形态」。按记录水晶勾选，每区另需 5 次金牌 FATE。"):"携带对应 790 蚀影武器，向多多库利直接兑换并选择属性，无需神典石。");
+ HeadLate("秘影 · 795",first?n:(future.done?1:0),first?89:1,first?(n==89?"携带蚀影武器和知见水晶交给盖罗尔特，选择属性。":"幻境村利迪尔赛尔接取「幻境武器的最终形态」。按知见水晶勾选，每区另需 5 次金牌 FATE。"):"携带对应 790 蚀影武器，向多多库利直接兑换并选择属性，无需神典石。");
  var p=CardLate(first?"首件 · 完成记录后交付":"后续 · 幻境村多多库利 X 6.7 Y 7.1",30704);
  if(!first){p.Children.Add(Btn(future.done?"已兑换 · 开始下一件":"确认已兑换",()=>{future.done=!future.done;Update();},true));return;}
  if(n==89)p.Children.Add(Btn(future.firstDone?"已领取秘影 · 撤销":"确认已领取秘影",()=>{future.firstDone=!future.firstDone;Update();},true));
  else future.firstDone=false;
+ BattleSummary(p);
  p.Children.Add(Btn("核对近 7 天通关 · 确认后补录",PastDuties));p.Children.Add(Label760("ACT 自动记录当前页的通关 · 已完成 "+future.marks.Skip(24).Count(x=>x)+" / 35 · 未勾选为待完成"));
  p.Children.Add(Label760("副本各通关一次，讨伐和大型任务选择普通难度。怪物按游戏内目标完成状态勾选。"));
- string[] labels="奥阔帕恰 克扎玛乌卡 亚克特尔树海 夏劳尼荒野 遗产之地 活着的记忆 练级迷宫 百级迷宫 讨伐歼灭战 团队任务 阿卡狄亚".Split();
+ string[] labels="奥阔帕恰 克扎玛乌卡 亚克特尔树海 夏劳尼荒野 遗产之地 活着的记忆 练级迷宫 顶级迷宫 讨伐歼灭战 团队任务 大型任务".Split();
  int[] at={0,4,8,12,16,20,24,29,37,44,47,59};
  for(int k=0;k<labels.Length;k++){
- int i=k;p=CardLate(labels[i]+(i<6?"　·　金牌 FATE":""));
- if(i<6)Counter(p,future.fates[i],5,x=>future.fates[i]=x);
+ int i=k;int left=Left(i);
+ if(missingBattle&&left==0)continue;
+ p=CardLate(labels[i]+"　·　"+(left==0?"已完成":"剩 "+left+" 项")+(i<6?"　　金牌 FATE "+future.fates[i]+"/5":""));
+ p.Children.Add(Btn(battleFocus==i?"已固定到小窗 · 取消":"固定本组到小窗",()=>{battleFocus=battleFocus==i?-1:i;Update();last="";}));
+ if(i<6){var ctr=Counter(p,future.fates[i],5,x=>{future.fates[i]=x;pending[i]=0;});
+ if(pending[i]>0){ctr.Children.Add(Btn("确认金牌 +1（待核 "+pending[i]+"）",()=>Gold(i,true)));ctr.Children.Add(Btn("忽略一次",()=>Gold(i,false)));}}
  var w0=new WrapPanel();p.Children.Add(w0);
- for(int j=at[i];j<at[i+1];j++){int ix=j;var check=new CheckBox{Content=targets[ix],Margin=new Thickness(0,9,20,4),IsChecked=future.marks[ix],Foreground=B("D9E6F4")};check.Click+=(s,e)=>{future.marks[ix]=check.IsChecked==true;Update();};w0.Children.Add(check);}
+ for(int j=at[i];j<at[i+1];j++){int ix=j;if(missingBattle&&future.marks[ix])continue;var check=new CheckBox{Content=targets[ix]+(nearby.Contains(ix)?" · 附近击杀，待确认":""),Margin=new Thickness(0,9,20,4),IsChecked=future.marks[ix],Foreground=B("D9E6F4")};check.Click+=(s,e)=>{nearby.Remove(ix);future.marks[ix]=check.IsChecked==true;Update();};w0.Children.Add(check);}
  }}
  static void CheckLate(DockPanel root){
  var demo=new Tracker();demo.Accept("01|time|542|North");demo.Accept("259|time|0000|0078|0000|09|00|01|00|00");
  if(demo.Snapshot()!="1346|57"||north.Length!=28)throw new Exception("north");
  var journal=new ZoneLog();string stamp=DateTime.UtcNow.ToString("o");
+ journal.Capture=true;
+ journal.Apply("01|"+stamp+"|4A3|test",DateTime.MinValue);
+ journal.Apply("02|"+stamp+"|1234|test",DateTime.MinValue);
+ journal.Apply("25|"+stamp+"|1|图拉尔蜜獾|1234|test",DateTime.MinValue);
+ journal.Apply("00|"+stamp+"|083E||获得了16个双色宝石。|",DateTime.MinValue);
+ var proof=journal.TakeSignals();if(proof.Length!=2||!proof[0].Contains("|mine|")||!proof[1].Contains("|gold|"))throw new Exception("battle");
  journal.Apply("00|"+stamp+"|0839||“永恒女王歼灭战”任务开始。|",DateTime.MinValue);
  journal.Apply("33|"+stamp+"|0|40000003|",DateTime.MinValue);
  if(journal.TakeClears().Single()!="永恒女王歼灭战")throw new Exception("clear");
@@ -214,6 +302,11 @@ partial class Book {
  Enter(1);future.clay=337;future.given=2;Update();SavePanel(root,"clay.png");
  Enter(2);SavePanel(root,"waning.png");Enter(3);for(int i=0;i<4;i++){selected=i;Draw760();if(i>0)foreach(int j in allowed[i]){jobs[i]=j;Draw760();}}
  SavePanel(root,"knife.png");Enter(4);SavePanel(root,"disp.png");Enter(5);SavePanel(root,"eclipse.png");Enter(6);SavePanel(root,"final.png");
+ BattleTick(proof.Concat(proof).ToArray(),"永恒女王歼灭战");
+ if(!future.marks[0]||pending[0]!=1||currentDuty!=39)throw new Exception("battle live");
+ BattleTick(new[]{"1|near|呜噜怪|test"},"");if(future.marks[4]||!nearby.Contains(4))throw new Exception("nearby");
+ DrawMini("1187|1877");Gold(0,true);if(future.fates[0]!=1||pending[0]!=0)throw new Exception("gold");
+ future.marks[0]=false;future.fates[0]=0;ClearBattle();
  Restore(Parse(Json()));Go(true);if(future.clay!=337||targets.Length!=59||future.given!=2)throw new Exception("late");
  SetFirst(false);Enter(0);if(future.tab!=2)throw new Exception("skip clay");Enter(3);if(future.tab!=5)throw new Exception("skip gems");Enter(6);SetFirst(true);Enter(0);}
 }

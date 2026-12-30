@@ -82,7 +82,7 @@ public sealed class ZoneLog {
   using(var fs=new FileStream(best.FullName,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,65536)){
    long end=fs.Length;
    if(source!=best.FullName||offset>end){
-    source=best.FullName;tracker=new Tracker();Map="";offset=LastZone(fs,end);
+    player="";world=-1;duty="";entered=default(DateTime);source=best.FullName;tracker=new Tracker();Map="";offset=LastZone(fs,end);if(ReadIdentity)FindPlayer(fs,offset,start);
    }
    fs.Position=offset;
    var buf=new byte[65536];var line=new MemoryStream(512);
@@ -94,7 +94,7 @@ public sealed class ZoneLog {
       offset=fs.Position-n+j+1;
       if(line.Length>3){
        var bytes=line.GetBuffer();
-       if((bytes[0]==51&&bytes[1]==51&&bytes[2]==124)||(bytes[0]==48&&bytes[1]==48&&bytes[2]==124&&bytes[3]==50&&line.Length>41&&IsStart(bytes,(int)line.Length)&&Encoding.UTF8.GetString(bytes,0,(int)line.Length).Contains("任务开始。"))||(bytes[0]==48&&bytes[1]==49&&bytes[2]==124)||(bytes[0]==50&&bytes[1]==53&&(bytes[2]==56||bytes[2]==57)&&bytes[3]==124))
+       if((bytes[0]==50&&bytes[1]==53&&bytes[2]==124)||(bytes[0]==48&&bytes[1]==50&&bytes[2]==124)||(bytes[0]==51&&bytes[1]==51&&bytes[2]==124)||(bytes[0]==48&&bytes[1]==48&&bytes[2]==124&&bytes[3]==50&&line.Length>41&&IsStart(bytes,(int)line.Length))||(bytes[0]==48&&bytes[1]==49&&bytes[2]==124)||(bytes[0]==50&&bytes[1]==53&&(bytes[2]==56||bytes[2]==57)&&bytes[3]==124))
         Apply(Encoding.UTF8.GetString(bytes,0,(int)line.Length).TrimEnd('\r'),start);
       }
       line.SetLength(0);
@@ -105,9 +105,23 @@ public sealed class ZoneLog {
   Label=best.FullName.IndexOf("DieMoe",StringComparison.OrdinalIgnoreCase)>=0?"呆萌日志":"ACT 日志";
   return Map==""?"":tracker.Snapshot();
  }
+ void FindPlayer(FileStream fs,long end,DateTime start){
+ var b=new byte[65536+256];long stop=Math.Max(0,end-64L*1024*1024);
+ for(long pos=end;pos>stop;){
+ long left=Math.Max(stop,pos-65536);fs.Position=left;
+ int n=fs.Read(b,0,(int)Math.Min(end-left,b.Length));
+ for(int i=(int)(pos-left)-1;i>=0;i--){
+ if(i+3>=n||b[i]!=48||b[i+1]!=50||b[i+2]!=124||(i==0?left!=0:b[i-1]!=10))continue;
+ var row=Encoding.UTF8.GetString(b,i,Math.Min(n-i,128)).Split('|');DateTimeOffset at;
+ if(row.Length>=4&&row[2].Length==8&&DateTimeOffset.TryParse(row[1],out at)){
+ if(at.UtcDateTime>=start)player=row[2];return;}
+ }
+ pos=left;
+ }
+ }
  static bool IsStart(byte[] b,int n){
  int i=Array.IndexOf(b,(byte)124,3,n-3);
- return i>0&&i+6<n&&b[i+1]==48&&b[i+2]==56&&b[i+3]==51&&b[i+4]==57;
+ return i>0&&i+6<n&&b[i+1]==48&&b[i+2]==56&&b[i+3]==51&&(b[i+4]==57||b[i+4]==69);
  }
  static long LastZone(FileStream fs,long end){
   var buf=new byte[65540];long pos=end;
@@ -122,13 +136,22 @@ public sealed class ZoneLog {
  public Dictionary<int,DateTime> expiry=new Dictionary<int,DateTime>();
  public Dictionary<int,int> progress=new Dictionary<int,int>();
  public List<string> clears=new List<string>();
- DateTime entered;string duty="";
+ DateTime entered;string player="";int world=-1;
+ public string duty="";
+ public bool Capture,ReadIdentity;
+ public List<string> signals=new List<string>();
+ public string[] TakeSignals(){var result=signals.ToArray();signals.Clear();return result;}
  public string[] TakeClears(){var a=clears.ToArray();clears.Clear();return a;}
  internal void Apply(string line,DateTime start){
   string[] r=line.Split('|');DateTimeOffset at;
   if(r.Length<4||!DateTimeOffset.TryParse(r[1],CultureInfo.InvariantCulture,DateTimeStyles.None,out at)||at.UtcDateTime<start)return;
-  if(r[0]=="01"){switches++;Map=r[3];entered=at.UtcDateTime;expiry.Clear();progress.Clear();duty="";}
-  else if(r[0]=="00"&&r.Length>4&&r[2]=="0839"&&r[4].StartsWith("“")&&r[4].EndsWith("”任务开始。")){duty=r[4].Substring(1,r[4].Length-7);return;}
+  if(r[0]=="02"){player=r[2];return;}
+  if(r[0]=="01"){int z;world=int.TryParse(r[2],NumberStyles.HexNumber,null,out z)?z-1187:-1;switches++;Map=r[3];entered=at.UtcDateTime;expiry.Clear();progress.Clear();duty="";}
+  else if(Capture&&world>=0&&world<6&&(DateTime.UtcNow-at.UtcDateTime).Duration()<TimeSpan.FromSeconds(12)){
+   if(r[0]=="25"&&r.Length>5)signals.Add(world+"|"+(player!=""&&r[4]==player?"mine":"near")+"|"+r[3]+"|"+r[1]);
+   if(r[0]=="00"&&r.Length>4&&r[2]=="083E"&&r[3]==""&&r[4].StartsWith("获得了")&&r[4].EndsWith("个双色宝石。"))signals.Add(world+"|gold||"+r[1]);
+  }
+  if(r[0]=="00"&&r.Length>4&&r[2]=="0839"&&r[4].Length>7&&r[4].StartsWith("“")&&r[4].EndsWith("”任务开始。")){duty=r[4].Substring(1,r[4].Length-7);return;}
   else if(r[0]=="33"){if(r[3]=="40000003"&&duty!=""){clears.Add(duty);duty="";}return;}
   else if(DateTime.UtcNow-at.UtcDateTime>TimeSpan.FromMinutes(r[0]=="259"?3:Map.Contains("北征")?20:15))return;
   int id,pct;

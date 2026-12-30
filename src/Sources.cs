@@ -4,7 +4,7 @@ using System.Threading;
 using System.Windows.Controls;
 using System.Windows.Threading;
 partial class Book {
- static ZoneLog logs=new ZoneLog();
+ static ZoneLog logs=new ZoneLog{ReadIdentity=true};
  static string effective="",locationMode="自动查找";
  static string logFolder="",liveData="",mapName="",feed="";
  static string config=Path.Combine(Path.GetDirectoryName(file),"logfolder.txt");
@@ -38,7 +38,7 @@ partial class Book {
  }
  static void ReadLive(){
   if(Interlocked.Exchange(ref reading,1)!=0)return;
-  string path=logFolder;
+  string path=logFolder;logs.Capture=Custom&&first&&future.tab==6;
   ThreadPool.QueueUserWorkItem(delegate{
    string data="",name="",src="",selected="",mode="自动查找";
    try{
@@ -53,14 +53,14 @@ partial class Book {
     if(pipe!=""&&!pipe.StartsWith("0|")){data=pipe;src="ACT 桥接";name="";}
     else if(pipe=="0|")src="桥接未报地图 · 请检查日志目录";
    }
-   var clears=logs.TakeClears();
+   var clears=logs.TakeClears();var signals=logs.TakeSignals();var duty=logs.duty;
    w.Dispatcher.BeginInvoke(new Action(delegate{
     reading=0;if(path!=logFolder)return;
     locationMode=(path!=""&&mode!="手动指定"?"手动目录无效 · ":"")+mode;
     if(!resolved||!String.Equals(effective,selected,StringComparison.OrdinalIgnoreCase)){
      resolved=true;effective=selected;latestScan=DateTime.MinValue;Scan();
     }
-    liveData=data;mapName=name;feed=src;CheckEvents();LateLive(clears);
+    liveData=data;mapName=name;feed=src;CheckEvents();LateLive(clears);BattleTick(signals,duty);
     if(name==""&&data!=""){
      int z;if(int.TryParse(data.Split('|')[0],out z))mapName=z==1252?"新月岛南征":z==1278?"幻境村":z>=1187&&z<=1192?zones[z-1187]:"区域 "+z;
     }

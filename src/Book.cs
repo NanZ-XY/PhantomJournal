@@ -10,7 +10,7 @@ using System.Windows.Markup;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 using System.Collections.Generic;
-[assembly:AssemblyVersion("1.17.0.0")]
+[assembly:AssemblyVersion("1.18.1.0")]
 partial class Book {
  static Window w;
  static bool closing;
@@ -52,7 +52,7 @@ partial class Book {
  if(r.corrections!=null&&r.corrections.Values.Any(x=>x==null||x.Length!=4))throw new FormatException();
  return r;
  }
- static void Restore(Record r){future=r.future??new Late();offline=r.offline;delivered=r.given??(r.oreCount>0||r.plus);light=r.charging;runs=r.history??new List<LightRun>();actor=r.role??"";offsets=r.corrections??new Dictionary<string,int[]>();scan=new LightLog();latestScan=DateTime.MinValue;third=r.thirdStage;upgrade=r.plus||third;stored760=r.materials??new bool[5];stored775=r.supplies775??new bool[4];v=r.crystals;first=r.firstWeapon??true;baseOre=r.oreCount;waxOre=r.waxCount;waxPage=r.waxTab;if(waxPage)light=false;orePage=r.oreTab??(!first||delivered);if(third){light=false;waxPage=false;}if(!first)SkipFirst();balance=r.tomes;Get<TextBox>("Balance").Text=balance.ToString();}
+ static void Restore(Record r){ClearBattle();future=r.future??new Late();offline=r.offline;delivered=r.given??(r.oreCount>0||r.plus);light=r.charging;runs=r.history??new List<LightRun>();actor=r.role??"";offsets=r.corrections??new Dictionary<string,int[]>();scan=new LightLog();latestScan=DateTime.MinValue;third=r.thirdStage;upgrade=r.plus||third;stored760=r.materials??new bool[5];stored775=r.supplies775??new bool[4];v=r.crystals;first=r.firstWeapon??true;baseOre=r.oreCount;waxOre=r.waxCount;waxPage=r.waxTab;if(waxPage)light=false;orePage=r.oreTab??(!first||delivered);if(third){light=false;waxPage=false;}if(!first)SkipFirst();balance=r.tomes;Get<TextBox>("Balance").Text=balance.ToString();}
  static void Asset(string id,string key){
  using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(key)){
  var img=new BitmapImage();img.BeginInit();img.CacheOption=BitmapCacheOption.OnLoad;img.StreamSource=stream;img.EndInit();img.Freeze();Get<Image>(id).Source=img;}
